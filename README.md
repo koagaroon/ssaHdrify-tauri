@@ -505,9 +505,9 @@ Due to the complexity of subtitle blending pipelines and HDR display environment
 
 ### 前置条件 | Prerequisites
 
-- [Node.js](https://nodejs.org/)（支持 v26.13.1 及以上的 v26 LTS / v26 LTS from v26.13.1）
+- [Node.js](https://nodejs.org/)（支持 v26.14.0 及以上的 v26 LTS / v26 LTS from v26.14.0）
 - npm 12.2.3（由 `packageManager` 声明并由 CI 强制 / declared by `packageManager` and enforced in CI）
-- [Rust 工具链 / Rust toolchain](https://rustup.rs/)（最低 1.100.0，与仓库锁定且经过测试的稳定工具链一致；rustup 会自动选择该版本 / 1.100.0 minimum, matching the repository-pinned tested stable toolchain; rustup selects that version automatically）
+- [Rust 工具链 / Rust toolchain](https://rustup.rs/)（最低 1.100.1，与仓库锁定且经过测试的稳定工具链一致；rustup 会自动选择该版本 / 1.100.1 minimum, matching the repository-pinned tested stable toolchain; rustup selects that version automatically）
 - Windows: [Microsoft C++ Build Tools / C++ 构建工具](https://v2.tauri.app/start/prerequisites/#windows)。安装构建工具时勾选「Desktop development with C++ / 使用 C++ 的桌面开发」，并使用 MSVC Rust 工具链。运行图形界面还需要[下载部分](#下载--download)说明的 WebView2 Runtime。 / Select **Desktop development with C++** in the Build Tools installer and use the MSVC Rust toolchain. Running the GUI also requires the WebView2 Runtime described under [Download](#下载--download).
 
 Node.js、npm 和 Rust 仅用于源码构建；使用发布的可执行文件不需要安装它们。
@@ -590,7 +590,7 @@ $env:PYTHON = (Get-Command python -CommandType Application).Source
 $env:CARGO_TARGET_DIR = Join-Path $buildRoot 'v8'
 $env:V8_FROM_SOURCE = '1'
 Set-Location (Join-Path $sourceRoot 'rusty_v8')
-cargo +1.100.0 build --locked --release --lib --features simdutf --target x86_64-pc-windows-msvc
+cargo +1.100.1 build --locked --release --lib --features simdutf --target x86_64-pc-windows-msvc
 
 $gnOutput = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/gn_out'
 $env:RUSTY_V8_ARCHIVE = (Resolve-Path (Join-Path $gnOutput 'obj/rusty_v8.lib')).Path
@@ -602,7 +602,7 @@ node scripts/check-npm-install.mjs
 npm ci
 npm run typecheck:ts7
 npm run build:engine
-cargo +1.100.0 build --locked --release --bin ssahdrify-cli --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+cargo +1.100.1 build --locked --release --bin ssahdrify-cli --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
 & (Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/ssahdrify-cli.exe') --version
 ```
 

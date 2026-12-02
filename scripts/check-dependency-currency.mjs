@@ -120,8 +120,8 @@ const cargoPolicies = {
   rfd: {
     mode: /** @type {const} */ ("manual"),
     reason:
-      "Share rfd 0.17.2 with the dialog plugin on Windows. Version 0.18.0 adds an unused hidden-file picker option; a separate direct version would not upgrade the plugin's pickers. Recheck each new stable release, including retained-line backports.",
-    reviewedVersions: ["0.18.0"],
+      "Share rfd 0.18.0 with the dialog plugin on Windows. Recheck each new stable release, including retained-line backports, before advancing a separate direct version.",
+    reviewedVersions: [],
   },
   "tauri-plugin-dialog": {
     mode: /** @type {const} */ ("manual"),

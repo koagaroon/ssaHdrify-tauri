@@ -6,7 +6,7 @@
   "packageManager": "npm@12.2.3",
   "type": "module",
   "engines": {
-    "node": "^26.13.1"
+    "node": "^26.14.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
@@ -36,8 +36,8 @@
     "typecheck:all": "npm run typecheck:versions && npm run typecheck:ts7 && npm run typecheck:ts6"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.12.3",
-    "@tauri-apps/plugin-dialog": "^2.8.2",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "ass-compiler": "0.1.16",
     "colorjs.io": "0.7.1",
     "entities": "9.0.0",
@@ -48,18 +48,18 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2.12.2",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@~7.0.2",
     "@vitejs/plugin-react": "^6.1.1",
     "esbuild": "^0.28.2",
-    "eslint": "^10.11.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
-    "globals": "^17.13.0",
-    "js-base64": "^3.9.4",
+    "globals": "^17.15.0",
+    "js-base64": "^3.9.8",
     "prettier": "3.10.1",
     "stylelint": "^18.0.0",
     "stylelint-config-standard": "^41.0.0",
