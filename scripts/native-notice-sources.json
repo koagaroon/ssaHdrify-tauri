@@ -117,18 +117,18 @@
         }
       ]
     },
-    "tauri-plugin@2.7.1": {
+    "tauri-plugin@2.8.0": {
       "license": "Apache-2.0 OR MIT",
-      "revision": "30da1fd6e17de6107ecc850c95dfb16b5729f2dd",
+      "revision": "9379ff12ec0d87b969bb3e845acc5e34f19f5b31",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/tauri-plugin-2.7.1-LICENSE-MIT.txt",
-          "url": "https://raw.githubusercontent.com/tauri-apps/tauri/30da1fd6e17de6107ecc850c95dfb16b5729f2dd/LICENSE-MIT",
+          "path": "src/assets/licenses/native-sources/tauri-plugin-2.8.0-LICENSE-MIT.txt",
+          "url": "https://raw.githubusercontent.com/tauri-apps/tauri/9379ff12ec0d87b969bb3e845acc5e34f19f5b31/LICENSE-MIT",
           "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d"
         },
         {
-          "path": "src/assets/licenses/native-sources/tauri-plugin-2.7.1-LICENSE-APACHE-2.0.txt",
-          "url": "https://raw.githubusercontent.com/tauri-apps/tauri/30da1fd6e17de6107ecc850c95dfb16b5729f2dd/LICENSE-APACHE-2.0",
+          "path": "src/assets/licenses/native-sources/tauri-plugin-2.8.0-LICENSE-APACHE-2.0.txt",
+          "url": "https://raw.githubusercontent.com/tauri-apps/tauri/9379ff12ec0d87b969bb3e845acc5e34f19f5b31/LICENSE-APACHE-2.0",
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
         }
       ]
@@ -200,9 +200,9 @@
         }
       ]
     },
-    "selectors@0.38.0": {
+    "selectors@0.41.0": {
       "license": "MPL-2.0",
-      "revision": "572ecba2d1600e7c3d490586692a209faf703baa",
+      "revision": "34d25f741765a0bdb894f8271852e633299352d8",
       "note": "The crate declares MPL-2.0 and its source carries the MPL Exhibit A notice; its package omits the full license. This is the official Mozilla license text.",
       "files": [
         {
@@ -311,12 +311,12 @@
       "name": "tauri-plugin source copyright statements",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/tauri-plugin-2.7.1-source-copyright.txt",
-          "url": "https://crates.io/crates/tauri-plugin/2.7.1",
+          "path": "src/assets/licenses/native-sources/tauri-plugin-2.8.0-source-copyright.txt",
+          "url": "https://crates.io/crates/tauri-plugin/2.8.0",
           "sha256": "6f43534e0de3352f5b19fd9350253269734be43526798beee2bf254e0b314a00"
         }
       ],
-      "package": "tauri-plugin@2.7.1",
+      "package": "tauri-plugin@2.8.0",
       "note": "Copyright statements preserved from the published crate source headers, alongside its full license texts."
     },
     {
@@ -688,17 +688,17 @@
       "note": "Submodule revisions are pinned by Rusty V8 commit 5c15a6995c9bb4bacd3e341b59fff32c909c80bf. The ICU file includes data notices; the simdutf source excerpt preserves additional BSD terms for SIMD detection. Some components are platform-specific."
     },
     {
-      "name": "Rust standard library 1.100.0",
+      "name": "Rust standard library 1.100.1",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/Rust-1.100.0-COPYRIGHT-library.html",
-          "url": "https://static.rust-lang.org/dist/2026-11-12/rustc-1.100.0-x86_64-pc-windows-msvc.tar.xz",
+          "path": "src/assets/licenses/native-sources/Rust-1.100.1-COPYRIGHT-library.html",
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-msvc.tar.xz",
           "sha256": "626556344c12679d7cab2c1aa2ce80de01937b62c2c88c62f0650a469be18799",
           "format": "rust-library-html"
         }
       ],
-      "rust": "1.100.0",
-      "note": "Library-focused copyright inventory extracted from rustc-1.100.0-x86_64-pc-windows-msvc/rustc/share/doc/rust/COPYRIGHT-library.html in the official compiler component (archive SHA-256: 4f1f70145ab94e1036b6a9fb0a1fa1393352999701699aedab4dd2724047149e); includes platform-specific library code. Compiler-only notices are not used as a substitute."
+      "rust": "1.100.1",
+      "note": "Library-focused copyright inventory extracted from rustc-1.100.1-x86_64-pc-windows-msvc/rustc/share/doc/rust/COPYRIGHT-library.html in the official compiler component (archive SHA-256: 89d7f3846c892f5c025dfbb8b9a0291895cf51c80441b9e9e4a1139b7218ea6c); includes platform-specific library code. Compiler-only notices are not used as a substitute."
     }
   ]
 }

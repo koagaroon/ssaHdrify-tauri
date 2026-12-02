@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "src-tauri/Cargo.lock": "7f40c5d5e56f09c09186fcee1a48b0a4507d595cb3894b7222fe9bea15cb3040",
-    "src-tauri/Cargo.toml": "2e3ede6bc4eecaa7826af0a2bc16a24b81ead21d14cd3dbe1c6a8564199ee654",
-    "rust-toolchain.toml": "d4580150cd6aec323fffc3d1b193cbbf262855081a3e1fb330c18b7ba8a98dff",
+    "src-tauri/Cargo.lock": "dafba44c0f4673555d8b00c65f621b9c7353d7b370b331044c9e1e5c92642d7c",
+    "src-tauri/Cargo.toml": "cbc2c89599cd831bc72d4a62c8ce5f783b80be05557474910f07d83a096c766f",
+    "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
     "src-tauri/sqlite-bundle.json": "cc61c4d9ef6400df620a0040a0332b1ffb30220d44f9e2d6c72837e4f3842967",
-    "scripts/native-notice-sources.json": "1e689681627cb9ce188e9db15980f4cde260400433014d181558da7b677dd2da",
+    "scripts/native-notice-sources.json": "7e8c3b35423e3a9919f929efbd8ed5a6ff02491192b723d5e40884f1d30c152c",
     ".cargo/config": null,
     ".cargo/config.toml": null,
     "src-tauri/.cargo/config": null,
     "src-tauri/.cargo/config.toml": null
   },
-  "sha256": "b9113c423d65582d09b755ac22e0ef647c3aa263026795b70e351c3a964778ed",
+  "sha256": "8ddb963d4034aed7a7cc9fdf2a1e16805afb9ae6884ef753545f436bd9e0d9a8",
   "packages": [
     {
       "name": "adler2",
@@ -413,6 +413,25 @@
     },
     {
       "name": "bit-set",
+      "version": "0.11.1",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/crates/bit-set/0.11.1",
+      "features": [],
+      "files": [
+        {
+          "name": "LICENSE-APACHE",
+          "source": "crate",
+          "sha256": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "source": "crate",
+          "sha256": "f51ac2c59a222f7476ce507ca879960e2b64ea64bb2786eefdbeb7b0b538d1b7"
+        }
+      ]
+    },
+    {
+      "name": "bit-set",
       "version": "0.8.0",
       "license": "Apache-2.0 OR MIT",
       "source": "https://crates.io/crates/bit-set/0.8.0",
@@ -420,6 +439,25 @@
         "default",
         "std"
       ],
+      "files": [
+        {
+          "name": "LICENSE-APACHE",
+          "source": "crate",
+          "sha256": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "source": "crate",
+          "sha256": "f51ac2c59a222f7476ce507ca879960e2b64ea64bb2786eefdbeb7b0b538d1b7"
+        }
+      ]
+    },
+    {
+      "name": "bit-vec",
+      "version": "0.10.2",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/crates/bit-vec/0.10.2",
+      "features": [],
       "files": [
         {
           "name": "LICENSE-APACHE",
@@ -765,9 +803,9 @@
     },
     {
       "name": "cargo_metadata",
-      "version": "0.19.2",
+      "version": "0.23.1",
       "license": "MIT",
-      "source": "https://crates.io/crates/cargo_metadata/0.19.2",
+      "source": "https://crates.io/crates/cargo_metadata/0.23.1",
       "features": [
         "default"
       ],
@@ -795,9 +833,9 @@
     },
     {
       "name": "cargo-platform",
-      "version": "0.1.9",
+      "version": "0.3.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/cargo-platform/0.1.9",
+      "source": "https://crates.io/crates/cargo-platform/0.3.3",
       "features": [],
       "files": [
         {
@@ -1108,9 +1146,9 @@
     },
     {
       "name": "cookie",
-      "version": "0.18.1",
+      "version": "0.18.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/cookie/0.18.1",
+      "source": "https://crates.io/crates/cookie/0.18.3",
       "features": [],
       "files": [
         {
@@ -1284,9 +1322,9 @@
     },
     {
       "name": "cssparser",
-      "version": "0.37.0",
+      "version": "0.38.0",
       "license": "MPL-2.0",
-      "source": "https://crates.io/crates/cssparser/0.37.0",
+      "source": "https://crates.io/crates/cssparser/0.38.0",
       "features": [
         "default",
         "fast_match_byte",
@@ -1714,9 +1752,9 @@
     },
     {
       "name": "dom_query",
-      "version": "0.28.0",
+      "version": "0.30.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/dom_query/0.28.0",
+      "source": "https://crates.io/crates/dom_query/0.30.0",
       "features": [],
       "files": [
         {
@@ -2872,9 +2910,9 @@
     },
     {
       "name": "html5ever",
-      "version": "0.39.0",
+      "version": "0.40.1",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/html5ever/0.39.0",
+      "source": "https://crates.io/crates/html5ever/0.40.1",
       "features": [],
       "files": [
         {
@@ -3408,9 +3446,9 @@
     },
     {
       "name": "json-patch",
-      "version": "4.2.0",
+      "version": "5.0.0",
       "license": "MIT/Apache-2.0",
-      "source": "https://crates.io/crates/json-patch/4.2.0",
+      "source": "https://crates.io/crates/json-patch/5.0.0",
       "features": [
         "default",
         "diff"
@@ -3430,9 +3468,9 @@
     },
     {
       "name": "jsonptr",
-      "version": "0.7.1",
+      "version": "0.8.2",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/jsonptr/0.7.1",
+      "source": "https://crates.io/crates/jsonptr/0.8.2",
       "features": [
         "assign",
         "default",
@@ -3658,9 +3696,9 @@
     },
     {
       "name": "markup5ever",
-      "version": "0.39.0",
+      "version": "0.40.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/markup5ever/0.39.0",
+      "source": "https://crates.io/crates/markup5ever/0.40.0",
       "features": [],
       "files": [
         {
@@ -3802,9 +3840,9 @@
     },
     {
       "name": "muda",
-      "version": "0.20.0",
+      "version": "0.22.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/muda/0.20.0",
+      "source": "https://crates.io/crates/muda/0.22.0",
       "features": [
         "common-controls-v6",
         "gtk3",
@@ -4158,9 +4196,9 @@
     },
     {
       "name": "phf_codegen",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/phf_codegen/0.13.1",
+      "source": "https://crates.io/crates/phf_codegen/0.14.0",
       "features": [],
       "files": [
         {
@@ -4172,9 +4210,9 @@
     },
     {
       "name": "phf_generator",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/phf_generator/0.13.1",
+      "source": "https://crates.io/crates/phf_generator/0.14.0",
       "features": [],
       "files": [
         {
@@ -4186,9 +4224,9 @@
     },
     {
       "name": "phf_macros",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/phf_macros/0.13.1",
+      "source": "https://crates.io/crates/phf_macros/0.14.0",
       "features": [],
       "files": [
         {
@@ -4200,9 +4238,9 @@
     },
     {
       "name": "phf_shared",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/phf_shared/0.13.1",
+      "source": "https://crates.io/crates/phf_shared/0.14.0",
       "features": [
         "default",
         "std"
@@ -4217,9 +4255,9 @@
     },
     {
       "name": "phf",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/phf/0.13.1",
+      "source": "https://crates.io/crates/phf/0.14.0",
       "features": [
         "default",
         "macros",
@@ -4293,9 +4331,9 @@
     },
     {
       "name": "pkg-config",
-      "version": "0.3.33",
+      "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/pkg-config/0.3.33",
+      "source": "https://crates.io/crates/pkg-config/0.3.34",
       "features": [],
       "files": [
         {
@@ -4688,9 +4726,9 @@
     },
     {
       "name": "rfd",
-      "version": "0.17.2",
+      "version": "0.18.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/rfd/0.17.2",
+      "source": "https://crates.io/crates/rfd/0.18.0",
       "features": [
         "common-controls-v6"
       ],
@@ -4923,9 +4961,9 @@
     },
     {
       "name": "selectors",
-      "version": "0.38.0",
+      "version": "0.41.0",
       "license": "MPL-2.0",
-      "source": "https://crates.io/crates/selectors/0.38.0",
+      "source": "https://crates.io/crates/selectors/0.41.0",
       "features": [],
       "files": [
         {
@@ -5237,9 +5275,9 @@
     },
     {
       "name": "servo_arc",
-      "version": "0.4.3",
+      "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/servo_arc/0.4.3",
+      "source": "https://crates.io/crates/servo_arc/0.5.0",
       "features": [
         "default",
         "track_alloc_size"
@@ -5259,9 +5297,9 @@
     },
     {
       "name": "sha2",
-      "version": "0.11.2",
+      "version": "0.11.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/sha2/0.11.2",
+      "source": "https://crates.io/crates/sha2/0.11.3",
       "features": [
         "alloc",
         "default",
@@ -5564,9 +5602,9 @@
     },
     {
       "name": "string_cache_codegen",
-      "version": "0.6.1",
+      "version": "0.11.2",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/string_cache_codegen/0.6.1",
+      "source": "https://crates.io/crates/string_cache_codegen/0.11.2",
       "features": [],
       "files": [
         {
@@ -5583,9 +5621,9 @@
     },
     {
       "name": "string_cache",
-      "version": "0.9.0",
+      "version": "0.11.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/string_cache/0.9.0",
+      "source": "https://crates.io/crates/string_cache/0.11.0",
       "features": [],
       "files": [
         {
@@ -5805,9 +5843,9 @@
     },
     {
       "name": "tao",
-      "version": "0.37.3",
+      "version": "0.38.0",
       "license": "Apache-2.0",
-      "source": "https://crates.io/crates/tao/0.37.3",
+      "source": "https://crates.io/crates/tao/0.38.0",
       "features": [
         "dbus",
         "rwh_06",
@@ -5842,9 +5880,9 @@
     },
     {
       "name": "tauri-build",
-      "version": "2.7.6",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-build/2.7.6",
+      "source": "https://crates.io/crates/tauri-build/2.8.0",
       "features": [
         "config-json",
         "default"
@@ -5864,9 +5902,9 @@
     },
     {
       "name": "tauri-codegen",
-      "version": "2.7.6",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-codegen/2.7.6",
+      "source": "https://crates.io/crates/tauri-codegen/2.8.0",
       "features": [
         "brotli",
         "compression"
@@ -5886,9 +5924,9 @@
     },
     {
       "name": "tauri-macros",
-      "version": "2.7.6",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-macros/2.7.6",
+      "source": "https://crates.io/crates/tauri-macros/2.8.0",
       "features": [
         "compression"
       ],
@@ -5907,9 +5945,9 @@
     },
     {
       "name": "tauri-plugin-dialog",
-      "version": "2.8.4",
+      "version": "2.9.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-plugin-dialog/2.8.4",
+      "source": "https://crates.io/crates/tauri-plugin-dialog/2.9.0",
       "features": [],
       "files": [
         {
@@ -5931,9 +5969,9 @@
     },
     {
       "name": "tauri-plugin-fs",
-      "version": "2.7.1",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-plugin-fs/2.7.1",
+      "source": "https://crates.io/crates/tauri-plugin-fs/2.8.0",
       "features": [],
       "files": [
         {
@@ -6003,30 +6041,30 @@
     },
     {
       "name": "tauri-plugin",
-      "version": "2.7.1",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-plugin/2.7.1",
+      "source": "https://crates.io/crates/tauri-plugin/2.8.0",
       "features": [
         "build"
       ],
       "files": [
         {
-          "name": "tauri-plugin-2.7.1-LICENSE-MIT.txt",
-          "source": "https://raw.githubusercontent.com/tauri-apps/tauri/30da1fd6e17de6107ecc850c95dfb16b5729f2dd/LICENSE-MIT",
+          "name": "tauri-plugin-2.8.0-LICENSE-MIT.txt",
+          "source": "https://raw.githubusercontent.com/tauri-apps/tauri/9379ff12ec0d87b969bb3e845acc5e34f19f5b31/LICENSE-MIT",
           "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d"
         },
         {
-          "name": "tauri-plugin-2.7.1-LICENSE-APACHE-2.0.txt",
-          "source": "https://raw.githubusercontent.com/tauri-apps/tauri/30da1fd6e17de6107ecc850c95dfb16b5729f2dd/LICENSE-APACHE-2.0",
+          "name": "tauri-plugin-2.8.0-LICENSE-APACHE-2.0.txt",
+          "source": "https://raw.githubusercontent.com/tauri-apps/tauri/9379ff12ec0d87b969bb3e845acc5e34f19f5b31/LICENSE-APACHE-2.0",
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
         }
       ]
     },
     {
       "name": "tauri-runtime-wry",
-      "version": "2.12.5",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-runtime-wry/2.12.5",
+      "source": "https://crates.io/crates/tauri-runtime-wry/2.13.0",
       "features": [
         "common-controls-v6",
         "dbus",
@@ -6047,9 +6085,9 @@
     },
     {
       "name": "tauri-runtime",
-      "version": "2.12.4",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-runtime/2.12.4",
+      "source": "https://crates.io/crates/tauri-runtime/2.13.0",
       "features": [],
       "files": [
         {
@@ -6066,9 +6104,9 @@
     },
     {
       "name": "tauri-utils",
-      "version": "2.10.4",
+      "version": "2.11.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri-utils/2.10.4",
+      "source": "https://crates.io/crates/tauri-utils/2.11.0",
       "features": [
         "brotli",
         "build-2",
@@ -6098,9 +6136,9 @@
     },
     {
       "name": "tauri-winres",
-      "version": "0.3.6",
+      "version": "0.3.7",
       "license": "MIT",
-      "source": "https://crates.io/crates/tauri-winres/0.3.6",
+      "source": "https://crates.io/crates/tauri-winres/0.3.7",
       "features": [],
       "files": [
         {
@@ -6112,9 +6150,9 @@
     },
     {
       "name": "tauri",
-      "version": "2.12.7",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/tauri/2.12.7",
+      "source": "https://crates.io/crates/tauri/2.13.0",
       "features": [
         "common-controls-v6",
         "compression",
@@ -6644,9 +6682,9 @@
     },
     {
       "name": "tray-icon",
-      "version": "0.25.1",
+      "version": "0.27.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/tray-icon/0.25.1",
+      "source": "https://crates.io/crates/tray-icon/0.27.0",
       "features": [
         "libappindicator",
         "muda-common-controls-v6",
@@ -7172,9 +7210,9 @@
     },
     {
       "name": "web_atoms",
-      "version": "0.2.5",
+      "version": "0.3.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/web_atoms/0.2.5",
+      "source": "https://crates.io/crates/web_atoms/0.3.0",
       "features": [],
       "files": [
         {
@@ -7315,9 +7353,7 @@
         "wincon",
         "winerror",
         "winnls",
-        "winnt",
-        "winsock2",
-        "ws2def"
+        "winnt"
       ],
       "files": [
         {
@@ -7572,7 +7608,6 @@
         "Wdk_System_SystemInformation",
         "Win32",
         "Win32_Foundation",
-        "Win32_Globalization",
         "Win32_Media",
         "Win32_NetworkManagement",
         "Win32_NetworkManagement_IpHelper",
@@ -7582,15 +7617,12 @@
         "Win32_Storage",
         "Win32_Storage_FileSystem",
         "Win32_System",
-        "Win32_System_Com",
-        "Win32_System_Console",
         "Win32_System_Diagnostics",
         "Win32_System_Diagnostics_Debug",
         "Win32_System_IO",
         "Win32_System_Kernel",
         "Win32_System_Pipes",
         "Win32_System_Registry",
-        "Win32_System_SystemInformation",
         "Win32_System_Threading",
         "Win32_System_Time",
         "Win32_System_WindowsProgramming",
@@ -7641,6 +7673,8 @@
         "Win32_System_Com",
         "Win32_System_Console",
         "Win32_System_DataExchange",
+        "Win32_System_Diagnostics",
+        "Win32_System_Diagnostics_Debug",
         "Win32_System_IO",
         "Win32_System_LibraryLoader",
         "Win32_System_Memory",
@@ -7901,9 +7935,9 @@
     },
     {
       "name": "wry",
-      "version": "0.57.4",
+      "version": "0.58.2",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/wry/0.57.4",
+      "source": "https://crates.io/crates/wry/0.58.2",
       "features": [
         "gdkx11",
         "javascriptcore-rs",
