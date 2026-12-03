@@ -21350,9 +21350,9 @@ SOFTWARE.
 
 ========================================================================
 
-form_urlencoded 1.2.2
+form_urlencoded 1.2.3
 License: MIT OR Apache-2.0
-Source: https://crates.io/crates/form_urlencoded/1.2.2
+Source: https://crates.io/crates/form_urlencoded/1.2.3
 
 LICENSE-APACHE
 
@@ -58073,9 +58073,9 @@ DEALINGS IN THE SOFTWARE.
 
 ========================================================================
 
-url 2.5.8
+url 2.5.9
 License: MIT OR Apache-2.0
-Source: https://crates.io/crates/url/2.5.8
+Source: https://crates.io/crates/url/2.5.9
 
 LICENSE-APACHE
 
