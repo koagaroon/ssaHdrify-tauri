@@ -585,12 +585,17 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location '<extracted-source-root>'
 $sourceRoot = (Get-Location).Path
+$toolchainToml = Get-Content -Raw -LiteralPath (Join-Path $sourceRoot 'app/rust-toolchain.toml')
+if ($toolchainToml -notmatch '(?m)^channel\s*=\s*"(?<channel>\d+\.\d+\.\d+)"\s*\r?$') {
+  throw 'Failed to read pinned Rust channel from app/rust-toolchain.toml'
+}
+$rustToolchain = "+$($Matches.channel)"
 $buildRoot = Join-Path $sourceRoot ('build-' + [guid]::NewGuid().ToString('N'))
 $env:PYTHON = (Get-Command python -CommandType Application).Source
 $env:CARGO_TARGET_DIR = Join-Path $buildRoot 'v8'
 $env:V8_FROM_SOURCE = '1'
 Set-Location (Join-Path $sourceRoot 'rusty_v8')
-cargo +1.100.1 build --locked --release --lib --features simdutf --target x86_64-pc-windows-msvc
+cargo $rustToolchain build --locked --release --lib --features simdutf --target x86_64-pc-windows-msvc
 
 $gnOutput = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/gn_out'
 $env:RUSTY_V8_ARCHIVE = (Resolve-Path (Join-Path $gnOutput 'obj/rusty_v8.lib')).Path
@@ -602,7 +607,7 @@ node scripts/check-npm-install.mjs
 npm ci
 npm run typecheck:ts7
 npm run build:engine
-cargo +1.100.1 build --locked --release --bin ssahdrify-cli --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+cargo $rustToolchain build --locked --release --bin ssahdrify-cli --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
 & (Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/ssahdrify-cli.exe') --version
 ```
 
