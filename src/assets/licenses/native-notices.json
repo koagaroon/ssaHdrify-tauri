@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "src-tauri/Cargo.lock": "d51eb2d33f7b02ccd783c0c8dd2023478b7afb9e0b4f2298bea5f153454073ae",
-    "src-tauri/Cargo.toml": "a4655e07bacb4f0b672571cc2ee5a7239ad25f158918bce1d77194a45b0d9413",
+    "src-tauri/Cargo.lock": "5fbf13f29f702b0efcbc20c647d68e795741b06a83d94115c1b04b8c78c701f9",
+    "src-tauri/Cargo.toml": "495ac38ae3b0f6fa6c659e7bc71ea61a50ebbda4ab651ccbf104e5b1d977d154",
     "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
     "src-tauri/sqlite-bundle.json": "209223f1aa35c26616f2876fc9e8e1d7a9df6188c2714a07e781273115e50655",
     "scripts/native-notice-sources.json": "d58e0787ce256c023df65a12007853046b4e170ad679a24a10a66792161d9ce3",
