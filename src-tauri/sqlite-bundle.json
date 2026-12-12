@@ -2,12 +2,13 @@
   "schemaVersion": 1,
   "crate": {
     "name": "libsqlite3-sys",
-    "version": "0.40.0",
+    "version": "0.41.0",
     "source": "registry+https://github.com/rust-lang/crates.io-index",
-    "url": "https://static.crates.io/crates/libsqlite3-sys/libsqlite3-sys-0.40.0.crate",
-    "sha256": "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215",
+    "url": "https://static.crates.io/crates/libsqlite3-sys/libsqlite3-sys-0.41.0.crate",
+    "sha256": "7afda52a0fe64b054cb7027592478e1121f85e3a81cb767e9920eeb4578572aa",
     "features": [
       "bundled",
+      "bundled-wasm",
       "bundled_bindings",
       "cc",
       "default",
@@ -17,20 +18,20 @@
     ]
   },
   "sqlite": {
-    "version": "3.54.1",
-    "sourceId": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
-    "url": "https://sqlite.org/2026/sqlite-amalgamation-3540100.zip",
-    "sha3_256": "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30",
-    "sourceSha3_256": "e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81"
+    "version": "3.55.0",
+    "sourceId": "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985",
+    "url": "https://sqlite.org/2026/sqlite-amalgamation-3550000.zip",
+    "sha3_256": "d1ae05ff834bde94ce8d795034d3727ea12fae09711b96703539ba580b824214",
+    "sourceSha3_256": "0ec0baba5c3f7d2a1b50193495f90d4336bf218d7d10ee29af0c7dedf16d3156"
   },
   "files": {
-    "Cargo.toml": "4d652f24e5f1caefc2a5a2a24c05937462501c87f792af974a8f8873101cd204",
-    "build.rs": "769b31370a41aa722e1d5a530012432c985bb142eab34d095481ffd1a3436e1b",
+    "Cargo.toml": "0756398086ad11e66aaa6c428b36a4f31401f68eef81be303d9511092d95bb9d",
+    "build.rs": "7670a4019ca750bcfd54518a6d6d1d613ac0b5fd822146080dea35c293ae3db0",
     "LICENSE": "c10c1f27337546471e5f7e4e97fdd398b35b9d4e126115dcd22de8d8e65abf6f",
-    "sqlite3/sqlite3.c": "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52",
-    "sqlite3/sqlite3.h": "d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c",
+    "sqlite3/sqlite3.c": "d16663a4682aed21b2e595c68d94758b94c1efba655636093cf18f12b4c1df5a",
+    "sqlite3/sqlite3.h": "40f64c4288bb9ec835d5f8926bfcbb610e715af625d4041a4d82beaaa3945ed6",
     "sqlite3/sqlite3ext.h": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b",
-    "sqlite3/bindgen_bundled_version.rs": "a25057a06d8cb5053a61c8f0ff746cc3d81b3bd778fbd3199ba12c8a6ee2945d",
-    "sqlite3/bindgen_bundled_version_ext.rs": "b4757194d9f463c9c9168d38f943eedfd2a06d7c402374a75062e6fda8d4ff2c"
+    "sqlite3/bindgen_bundled_version.rs": "556fdb49f8941a13d70167aa60b3f41343868f438758a8aae07883d342a15965",
+    "sqlite3/bindgen_bundled_version_ext.rs": "47d42c9d4c30d584fca6d63ccb5d3ee2735b6657fd5ef25e76f94a59dc4646ad"
   }
 }

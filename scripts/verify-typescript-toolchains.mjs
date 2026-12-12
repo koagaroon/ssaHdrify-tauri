@@ -22,7 +22,7 @@ const require = createRequire(import.meta.url);
 export const defaultToolchains = [
   {
     label: "release",
-    packageUrl: new URL("../node_modules/@typescript/native/package.json", import.meta.url),
+    packageUrl: new URL("../node_modules/typescript7/package.json", import.meta.url),
     expectedPackageName: "typescript",
     expectedBinName: "tsc",
     expectedBinPath: "bin/tsc",

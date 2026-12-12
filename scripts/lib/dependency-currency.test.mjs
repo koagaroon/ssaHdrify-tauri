@@ -71,7 +71,7 @@ describe("npm direct dependencies", () => {
     devDependencies: {
       "@types/node": "~24.19.1",
       typescript: "npm:@typescript/typescript6@6.0.2",
-      "@typescript/native": "npm:typescript@~7.0.2",
+      typescript7: "npm:typescript@~7.0.2",
     },
   };
   const lockfile = {
@@ -81,7 +81,7 @@ describe("npm direct dependencies", () => {
         devDependencies: {
           "@types/node": "~24.19.1",
           typescript: "npm:@typescript/typescript6@6.0.2",
-          "@typescript/native": "npm:typescript@~7.0.2",
+          typescript7: "npm:typescript@~7.0.2",
         },
       },
       "node_modules/react": { version: "19.2.8" },
@@ -92,7 +92,7 @@ describe("npm direct dependencies", () => {
 
   test("uses only direct locked packages and separates npm aliases", () => {
     const result = collectNpmTargets(packageJson, lockfile);
-    expect(result.aliases).toEqual(["typescript", "@typescript/native"]);
+    expect(result.aliases).toEqual(["typescript", "typescript7"]);
     expect(result.targets).toEqual([
       { name: "react", requested: "^19.2.0", locked: "19.2.8", kind: "dependency" },
       {

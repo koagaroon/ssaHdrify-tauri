@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "src-tauri/Cargo.lock": "c232c59d42364b97a5f6f2ee53b0786b9dd12a384fd78a28c33f00ce61328d59",
-    "src-tauri/Cargo.toml": "cbc2c89599cd831bc72d4a62c8ce5f783b80be05557474910f07d83a096c766f",
+    "src-tauri/Cargo.lock": "2c0ef694d1a3e606ef06b6454b17dab2b8a1a49e3ab1f3411d86d1456bc33a5a",
+    "src-tauri/Cargo.toml": "84f373c9f8b492d18a07fe0fff4b9ef5cbf55582c0251216f0379847355c2a52",
     "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
-    "src-tauri/sqlite-bundle.json": "cc61c4d9ef6400df620a0040a0332b1ffb30220d44f9e2d6c72837e4f3842967",
+    "src-tauri/sqlite-bundle.json": "209223f1aa35c26616f2876fc9e8e1d7a9df6188c2714a07e781273115e50655",
     "scripts/native-notice-sources.json": "7e8c3b35423e3a9919f929efbd8ed5a6ff02491192b723d5e40884f1d30c152c",
     ".cargo/config": null,
     ".cargo/config.toml": null,
     "src-tauri/.cargo/config": null,
     "src-tauri/.cargo/config.toml": null
   },
-  "sha256": "9c111b69e44d05d2035f4fadf8a58ecd7326a4c2a6a1c82ca4507bc80391edc2",
+  "sha256": "b1f2f192ac13b670c3c9ddcb757a49583f86254a2238116bbfc5de4ac06faa74",
   "packages": [
     {
       "name": "adler2",
@@ -1959,9 +1959,9 @@
     },
     {
       "name": "env_logger",
-      "version": "0.11.12",
+      "version": "0.11.13",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/env_logger/0.11.12",
+      "source": "https://crates.io/crates/env_logger/0.11.13",
       "features": [
         "auto-color",
         "color",
@@ -3613,11 +3613,12 @@
     },
     {
       "name": "libsqlite3-sys",
-      "version": "0.40.0",
+      "version": "0.41.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/libsqlite3-sys/0.40.0",
+      "source": "https://crates.io/crates/libsqlite3-sys/0.41.0",
       "features": [
         "bundled",
+        "bundled-wasm",
         "bundled_bindings",
         "cc",
         "default",
@@ -4747,9 +4748,9 @@
     },
     {
       "name": "rusqlite",
-      "version": "0.43.0",
+      "version": "0.44.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/rusqlite/0.43.0",
+      "source": "https://crates.io/crates/rusqlite/0.44.0",
       "features": [
         "bundled",
         "cache",
@@ -4998,9 +4999,9 @@
     },
     {
       "name": "serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/serde_core/1.0.229",
+      "source": "https://crates.io/crates/serde_core/1.0.230",
       "features": [
         "alloc",
         "default",
@@ -5042,9 +5043,9 @@
     },
     {
       "name": "serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/serde_derive/1.0.229",
+      "source": "https://crates.io/crates/serde_derive/1.0.230",
       "features": [
         "default"
       ],
@@ -5063,9 +5064,9 @@
     },
     {
       "name": "serde_json",
-      "version": "1.0.154",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/serde_json/1.0.154",
+      "source": "https://crates.io/crates/serde_json/1.0.157",
       "features": [
         "alloc",
         "default",
@@ -5211,9 +5212,9 @@
     },
     {
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/serde/1.0.229",
+      "source": "https://crates.io/crates/serde/1.0.230",
       "features": [
         "alloc",
         "default",
@@ -6497,9 +6498,9 @@
     },
     {
       "name": "tokio",
-      "version": "1.54.1",
+      "version": "1.54.2",
       "license": "MIT",
-      "source": "https://crates.io/crates/tokio/1.54.1",
+      "source": "https://crates.io/crates/tokio/1.54.2",
       "features": [
         "bytes",
         "default",
