@@ -164,8 +164,8 @@ describe("locked native notice coverage", () => {
     const root = fileURLToPath(new URL("../../", import.meta.url));
     const text = buildNativeNotices(root);
     for (const expected of [
-      "deno_core 0.413.0",
-      "v8 150.4.0",
+      "deno_core 0.414.0",
+      "v8 158.1.0",
       "dwrote 0.11.5",
       "regex-syntax 0.8.11",
       "src/unicode_tables/LICENSE-UNICODE",
@@ -175,7 +175,8 @@ describe("locked native notice coverage", () => {
       "HarfBuzz portions",
       "WebView2 SDK 1.0.3800.47",
       "Copyright notices for The Rust Standard Library",
-      "GNU LESSER GENERAL PUBLIC LICENSE",
+      "V8-libc-LICENSE.TXT.txt",
+      "The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:",
       "V8 pinned submodule notices",
     ])
       assert.ok(text.includes(expected), `Missing native notice: ${expected}`);

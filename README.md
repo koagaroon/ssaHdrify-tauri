@@ -568,17 +568,21 @@ npm run build:all
 
 ### 修改 V8 数学代码并重新链接 CLI | Modify V8 Math Code and Relink the CLI
 
-v1.9.1 的发布附件 `ssahdrify_v1.9.1_source.tar.gz` 包含同一标签的应用源码 `app/`，以及带递归依赖的完整 Rusty V8 源码 `rusty_v8/`，两者均位于 `ssahdrify-v1.9.1-source/` 下。Rusty V8 固定为 `150.4.0`（提交 `5c15a6995c9bb4bacd3e341b59fff32c909c80bf`），其 V8 子模块固定为 `ac1e23989121713ca642f6650b34deff7b686896`。单独下载 crates.io 的 `.crate` 包会缺少此构建所需的 ICU 数据等文件。请使用发布页提供的完整源码附件。[发布页面](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.1)
+**已发布的 v1.9.1 / Published v1.9.1** — [v1.9.1](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.1) 的配套源码包 `ssahdrify_v1.9.1_source.tar.gz` 解压为 `ssahdrify-v1.9.1-source/`。该版本使用 Rusty V8 150.4.0 和 glibc 数学代码。请按 [v1.9.1 的重新链接说明](https://github.com/koagaroon/ssaHdrify-tauri/blob/v1.9.1/README.md#修改-v8-数学代码并重新链接-cli--modify-v8-math-code-and-relink-the-cli) 操作。
 
-The v1.9.1 release asset `ssahdrify_v1.9.1_source.tar.gz` contains the matching tagged application in `app/` and the complete Rusty V8 sources with recursive dependencies in `rusty_v8/`, under `ssahdrify-v1.9.1-source/`. Rusty V8 is pinned to `150.4.0` at commit `5c15a6995c9bb4bacd3e341b59fff32c909c80bf`, with V8 at `ac1e23989121713ca642f6650b34deff7b686896`. The crates.io `.crate` alone omits ICU data and other inputs required by this build. Use the complete source attachment from the release page. [Release page](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.1)
+The [v1.9.1 source archive](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.1) contains Rusty V8 150.4.0 and the glibc math sources. Use the [v1.9.1 relinking instructions](https://github.com/koagaroon/ssaHdrify-tauri/blob/v1.9.1/README.md#修改-v8-数学代码并重新链接-cli--modify-v8-math-code-and-relink-the-cli) with that archive.
 
-以下步骤适用于只修改 `rusty_v8/v8/third_party/glibc/src/` 内的数学实现，并保持 V8 接口与构建特性一致的本地构建。在上述 Windows 构建前置条件之外，还需 Python 3、`curl` 和用于生成 Rust 绑定的 libclang 19 或更高版本。将 `LIBCLANG_PATH` 设置为包含 `libclang.dll` 的目录。构建脚本会按需下载 GN、Ninja、Clang 和 Chromium Rust 工具，因此需要网络连接及足够的磁盘空间。将源码解压到 Cargo 缓存所在的盘符，再编辑所需的数学实现文件。[固定版本的上游构建说明](https://github.com/denoland/rusty_v8/blob/5c15a6995c9bb4bacd3e341b59fff32c909c80bf/README.md#build-v8-from-source)
+**当前源码 / Current source** — 以下命令适用于 [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe)。在同一目录下准备当前应用源码 `app/` 和带全部子模块的 `rusty_v8/`。使用与 Cargo 缓存相同的盘符。请按[上游 Windows 构建说明](https://github.com/denoland/rusty_v8/blob/f7258fb721d8c52a96ea366a94f67c17c846fbfe/README.md#build-v8-from-source)补齐默认跳过的 `tools/win`。仅下载 crates.io 的包不足以重建 V8。
 
-These steps support local changes to the math implementations under `rusty_v8/v8/third_party/glibc/src/`, keeping the V8 interface and build features consistent. In addition to the Windows prerequisites above, install Python 3, `curl`, and libclang 19 or newer for generating Rust bindings. Set `LIBCLANG_PATH` to the directory containing `libclang.dll`. The build scripts download GN, Ninja, Clang, and Chromium Rust tools as needed, so network access and sufficient disk space are required. Extract the sources onto the same drive as the Cargo cache, then edit the desired math implementation files. [Pinned upstream build instructions](https://github.com/denoland/rusty_v8/blob/5c15a6995c9bb4bacd3e341b59fff32c909c80bf/README.md#build-v8-from-source)
+The following steps target [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe). Place the matching application source in `app/` and the complete recursive checkout in `rusty_v8/` under one directory on the Cargo cache drive. Follow the [upstream Windows instructions](https://github.com/denoland/rusty_v8/blob/f7258fb721d8c52a96ea366a94f67c17c846fbfe/README.md#build-v8-from-source) to populate `tools/win`, which Git skips by default. The crates.io package alone lacks source-build inputs.
 
-在新的 PowerShell 7.4 或更高版本会话中运行下列命令。将 `<extracted-source-root>` 替换为解压后的 `ssahdrify-v1.9.1-source` 目录。命令会创建独立的构建输出目录，并先编译修改后的 V8，再将生成的静态库及配套绑定用于 CLI 构建。每一步失败时会停止。
+在 `rusty_v8/third_party/llvm-libc/src/` 中修改数学实现，保持 V8 接口和构建特性不变。除上述 Windows 构建环境外，还需要 Python 3、`curl`、网络连接和足够的磁盘空间。构建脚本会下载所需的工具，包括 libclang。若使用自定义 LLVM，请使用 libclang 21.1 或更高版本，并将 `LIBCLANG_PATH` 指向 `libclang.dll` 所在目录。
 
-Run the following in a fresh PowerShell 7.4 or newer session. Replace `<extracted-source-root>` with the extracted `ssahdrify-v1.9.1-source` directory. The commands create separate output directories, compile the modified V8, then use its static library and matching bindings in the CLI build. A failed command stops the sequence.
+Edit the math implementation under `rusty_v8/third_party/llvm-libc/src/` while preserving the V8 interface and build features. In addition to the Windows prerequisites above, allow for Python 3, `curl`, network access and sufficient disk space. The build downloads tools including libclang. For a custom LLVM installation, use libclang 21.1 or newer and set `LIBCLANG_PATH` to the directory containing `libclang.dll`.
+
+在新的 PowerShell 7.4 或更高版本会话中，将 `<extracted-source-root>` 替换为包含这两个目录的路径。命令会创建独立的输出目录，编译修改后的 V8，再将静态库及配套绑定用于 CLI 构建。每一步失败时会停止。
+
+In a fresh PowerShell 7.4 or newer session, replace `<extracted-source-root>` with the parent directory of both source trees. The commands create separate output directories, compile the modified V8, then use its static library and matching bindings in the CLI build. A failed command stops the sequence.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -597,8 +601,16 @@ $env:V8_FROM_SOURCE = '1'
 Set-Location (Join-Path $sourceRoot 'rusty_v8')
 cargo $rustToolchain build --locked --release --lib --features simdutf --target x86_64-pc-windows-msvc
 
-$gnOutput = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/gn_out'
+$releaseDir = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release'
+$outputs = @('build/gn_out', 'gn_out' | ForEach-Object {
+  $dir = Join-Path $releaseDir $_
+  if ((Test-Path -LiteralPath (Join-Path $dir 'obj/rusty_v8.lib') -PathType Leaf) -and
+      (Test-Path -LiteralPath (Join-Path $dir 'src_binding.rs') -PathType Leaf)) { $dir }
+})
+if ($outputs.Count -ne 1) { throw 'Expected one matching V8 library and binding pair.' }
+$gnOutput = $outputs[0]
 $env:RUSTY_V8_ARCHIVE = (Resolve-Path (Join-Path $gnOutput 'obj/rusty_v8.lib')).Path
+$env:RUSTY_V8_ARCHIVE_SHA256 = (Get-FileHash -LiteralPath $env:RUSTY_V8_ARCHIVE -Algorithm SHA256).Hash.ToLowerInvariant()
 $env:RUSTY_V8_SRC_BINDING_PATH = (Resolve-Path (Join-Path $gnOutput 'src_binding.rs')).Path
 Remove-Item Env:V8_FROM_SOURCE
 $env:CARGO_TARGET_DIR = Join-Path $buildRoot 'app'
@@ -611,9 +623,9 @@ cargo $rustToolchain build --locked --release --bin ssahdrify-cli --manifest-pat
 & (Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/ssahdrify-cli.exe') --version
 ```
 
-生成的 CLI 位于命令中使用的独立构建目录。此流程使用原有锁定的 Rust 绑定包，并将刚编译的库交给其上游支持的 `RUSTY_V8_ARCHIVE` 接口；配套的 `RUSTY_V8_SRC_BINDING_PATH` 指向同一次源码构建生成的绑定。这里给出的是根据固定版本构建脚本核对的自定义构建步骤，完整的 V8 源码重建尚未在本项目的发布验证中执行。[固定版本的构建脚本](https://github.com/denoland/rusty_v8/blob/5c15a6995c9bb4bacd3e341b59fff32c909c80bf/build.rs)
+生成的 CLI 位于独立的应用构建目录中。`RUSTY_V8_ARCHIVE` 和 `RUSTY_V8_SRC_BINDING_PATH` 分别指定同一次构建生成的静态库和绑定。已对照[固定版本的构建脚本](https://github.com/denoland/rusty_v8/blob/f7258fb721d8c52a96ea366a94f67c17c846fbfe/build.rs)核对这些设置。完整的 V8 源码重建尚未在本项目中验证。
 
-The resulting CLI is in the separate build directory used by the commands. This workflow uses the original locked Rust binding package and passes the newly compiled library through its upstream-supported `RUSTY_V8_ARCHIVE` interface. `RUSTY_V8_SRC_BINDING_PATH` selects the bindings generated by the same source build. These customization steps have been checked against the pinned build scripts; a complete V8 source rebuild has not been executed as part of this project's release validation. [Pinned build script](https://github.com/denoland/rusty_v8/blob/5c15a6995c9bb4bacd3e341b59fff32c909c80bf/build.rs)
+The resulting CLI is in the separate application build directory. `RUSTY_V8_ARCHIVE` and `RUSTY_V8_SRC_BINDING_PATH` select the library and bindings from the same build. These settings were checked against the [pinned build script](https://github.com/denoland/rusty_v8/blob/f7258fb721d8c52a96ea366a94f67c17c846fbfe/build.rs). A complete V8 source rebuild remains unverified in this project.
 
 ### 测试 | Testing
 
@@ -760,7 +772,8 @@ The tables below list the main direct dependencies and bundled assets. For the f
 | [SQLite](https://sqlite.org/)                                                | [公有领域 / Public domain](https://sqlite.org/copyright.html)                                                                                                     | 随可执行文件静态编译的缓存数据库 / Cache database statically compiled into the executables                     |
 | [serde](https://serde.rs/) / serde_json                                      | MIT OR Apache-2.0                                                                                                                                                 | Rust 序列化 / Rust serialization                                                                               |
 | [deno_core](https://github.com/denoland/deno)                                | MIT                                                                                                                                                               | 嵌入式 V8 JS 运行时（CLI）/ Embedded V8 JS runtime (CLI)                                                       |
-| [V8](https://v8.dev/)                                                        | BSD-3-Clause + bundled third-party licenses (including LGPL-2.1-or-later)                                                                                         | JavaScript 引擎（经 deno_core 嵌入，CLI）/ JavaScript engine via deno_core (CLI)                               |
+| [V8](https://v8.dev/)                                                        | BSD-3-Clause + [third-party licenses](src/assets/licenses/native-notices.txt)                                                                                     | JavaScript 引擎（经 deno_core 嵌入，CLI）/ JavaScript engine via deno_core (CLI)                               |
+| [LLVM libc](https://libc.llvm.org/)                                          | [Apache-2.0 WITH LLVM-exception](src/assets/licenses/native-sources/V8-libc-LICENSE.TXT.txt)                                                                      | V8 数学函数（CLI）/ V8 math functions (CLI)                                                                    |
 | [clap](https://github.com/clap-rs/clap)                                      | MIT OR Apache-2.0                                                                                                                                                 | CLI 参数解析（CLI）/ CLI argument parsing (CLI)                                                                |
 | [env_logger](https://github.com/rust-cli/env_logger)                         | MIT OR Apache-2.0                                                                                                                                                 | CLI 日志后端（输出到 stderr）/ CLI logging backend on stderr (CLI)                                             |
 | [sys-locale](https://github.com/1Password/sys-locale)                        | MIT OR Apache-2.0                                                                                                                                                 | OS 区域设置检测（驱动 `--lang` 自动检测，CLI）/ OS locale detection driving `--lang` auto (CLI)                |
@@ -799,9 +812,9 @@ Native notice provenance is recorded in [`src/assets/licenses/native-notices.jso
 
 #### V8 数学代码的源码与修改 | Source and Modification of V8 Math Code
 
-CLI 中的 V8 包含遵循 GNU 宽通用公共许可证（LGPL）2.1 或更高版本的 glibc 数学代码。v1.9.1 发布页在可执行文件旁提供配套源码附件，包含该版本应用源码及完整的 Rusty V8 递归源码。其 glibc 代码来自固定的 V8 提交，版权声明与许可证随源码及应用离线声明一并提供。[固定的 glibc 源码](https://github.com/denoland/v8/tree/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc) · [LGPL 原文](https://github.com/denoland/v8/blob/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/LICENSE)
+当前锁定的 [V8 源码](https://github.com/denoland/v8/blob/297f7771e10071f09a77a53b3d1955957e4ceca5/src/base/ieee754.cc)通过 [LLVM libc](https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libc/+/631cc29c6dde5bafcf4b22674af6ecad67147977/shared/math.h) 实现正弦、余弦等函数。离线声明包含 [LLVM 许可证及例外条款](src/assets/licenses/native-sources/V8-libc-LICENSE.TXT.txt)。已发布的 v1.9.1 使用 [glibc 数学代码](https://github.com/denoland/v8/tree/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc)，遵循 [GNU 宽通用公共许可证（LGPL）2.1 或更高版本](https://github.com/denoland/v8/blob/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/LICENSE)。
 
-The CLI's V8 includes glibc math code under the GNU Lesser General Public License (LGPL), version 2.1 or later. The v1.9.1 release page provides a companion source archive alongside the executables, containing the matching application and complete recursive Rusty V8 sources. The glibc code comes from the pinned V8 revision, with copyright notices and license terms included in the sources and the application's offline notices. [Pinned glibc sources](https://github.com/denoland/v8/tree/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc) · [LGPL text](https://github.com/denoland/v8/blob/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/LICENSE)
+The [pinned V8 source](https://github.com/denoland/v8/blob/297f7771e10071f09a77a53b3d1955957e4ceca5/src/base/ieee754.cc) calls [LLVM libc](https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libc/+/631cc29c6dde5bafcf4b22674af6ecad67147977/shared/math.h) for functions including sine and cosine. The offline notices include the [LLVM license and exceptions](src/assets/licenses/native-sources/V8-libc-LICENSE.TXT.txt). The published v1.9.1 CLI uses [glibc math code](https://github.com/denoland/v8/tree/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc) under the [GNU Lesser General Public License (LGPL), version 2.1 or later](https://github.com/denoland/v8/blob/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/LICENSE).
 
 上文的[修改与重新链接步骤](#修改-v8-数学代码并重新链接-cli--modify-v8-math-code-and-relink-the-cli)说明如何将自己的数学实现编译进 CLI。该步骤通过环境变量选择自建库；应用的依赖锁文件仍描述原有 Rust 包。许可生成器检查清单和锁文件，不能识别自建静态库的内容。若再分发修改后的程序，应记录源码修改，更新相应来源与声明，并提供适用许可证要求的修改版源码及重新构建材料。修改 Cargo 清单、锁文件或声明来源记录后，还需重新生成原生声明，前端与引擎构建才会接受新的输入指纹。
 

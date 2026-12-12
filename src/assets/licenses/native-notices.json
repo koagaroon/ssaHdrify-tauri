@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "src-tauri/Cargo.lock": "2c0ef694d1a3e606ef06b6454b17dab2b8a1a49e3ab1f3411d86d1456bc33a5a",
-    "src-tauri/Cargo.toml": "84f373c9f8b492d18a07fe0fff4b9ef5cbf55582c0251216f0379847355c2a52",
+    "src-tauri/Cargo.lock": "d51eb2d33f7b02ccd783c0c8dd2023478b7afb9e0b4f2298bea5f153454073ae",
+    "src-tauri/Cargo.toml": "a4655e07bacb4f0b672571cc2ee5a7239ad25f158918bce1d77194a45b0d9413",
     "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
     "src-tauri/sqlite-bundle.json": "209223f1aa35c26616f2876fc9e8e1d7a9df6188c2714a07e781273115e50655",
-    "scripts/native-notice-sources.json": "7e8c3b35423e3a9919f929efbd8ed5a6ff02491192b723d5e40884f1d30c152c",
+    "scripts/native-notice-sources.json": "d58e0787ce256c023df65a12007853046b4e170ad679a24a10a66792161d9ce3",
     ".cargo/config": null,
     ".cargo/config.toml": null,
     "src-tauri/.cargo/config": null,
     "src-tauri/.cargo/config.toml": null
   },
-  "sha256": "b1f2f192ac13b670c3c9ddcb757a49583f86254a2238116bbfc5de4ac06faa74",
+  "sha256": "fd28be55bdf85099d1373ae855d5f46bdc701fe67099f9c4a52718e9bffbef23",
   "packages": [
     {
       "name": "adler2",
@@ -1441,9 +1441,9 @@
     },
     {
       "name": "deno_core",
-      "version": "0.413.0",
+      "version": "0.414.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/deno_core/0.413.0",
+      "source": "https://crates.io/crates/deno_core/0.414.0",
       "features": [
         "default",
         "reactor-tokio",
@@ -1452,8 +1452,8 @@
       ],
       "files": [
         {
-          "name": "deno_core-0.413.0-LICENSE.md.txt",
-          "source": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "name": "deno_core-0.414.0-LICENSE.md.txt",
+          "source": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
@@ -1493,14 +1493,14 @@
     },
     {
       "name": "deno_ops",
-      "version": "0.289.0",
+      "version": "0.290.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/deno_ops/0.289.0",
+      "source": "https://crates.io/crates/deno_ops/0.290.0",
       "features": [],
       "files": [
         {
-          "name": "deno_ops-0.289.0-LICENSE.md.txt",
-          "source": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "name": "deno_ops-0.290.0-LICENSE.md.txt",
+          "source": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
@@ -1537,9 +1537,9 @@
     },
     {
       "name": "deno_v8",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/deno_v8/0.5.0",
+      "source": "https://crates.io/crates/deno_v8/0.6.0",
       "features": [
         "simdutf",
         "use_custom_libcxx",
@@ -1547,8 +1547,8 @@
       ],
       "files": [
         {
-          "name": "deno_v8-0.5.0-LICENSE.md.txt",
-          "source": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "name": "deno_v8-0.6.0-LICENSE.md.txt",
+          "source": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
@@ -5134,16 +5134,16 @@
     },
     {
       "name": "serde_v8",
-      "version": "0.322.0",
+      "version": "0.323.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/serde_v8/0.322.0",
+      "source": "https://crates.io/crates/serde_v8/0.323.0",
       "features": [
         "v8"
       ],
       "files": [
         {
-          "name": "serde_v8-0.322.0-LICENSE.md.txt",
-          "source": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "name": "serde_v8-0.323.0-LICENSE.md.txt",
+          "source": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
@@ -6970,22 +6970,27 @@
     },
     {
       "name": "v8",
-      "version": "150.4.0",
+      "version": "158.1.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/v8/150.4.0",
+      "source": "https://crates.io/crates/v8/158.1.0",
       "features": [
         "simdutf",
         "use_custom_libcxx"
       ],
       "files": [
         {
+          "name": "build/NOTICE",
+          "source": "crate",
+          "sha256": "b7f32e96ea0c5fd1a7e217ec93dcd4cd4d1932ea8656185790abe7dc87fb5294"
+        },
+        {
           "name": "third_party/highway/src/debian/copyright",
           "source": "crate",
           "sha256": "6e4ecf1cae052b678ea3178dd4b3652d581ee66a82d58db8800dd7d80dd6de76"
         },
         {
-          "name": "v8-150.4.0-LICENSE.txt",
-          "source": "https://raw.githubusercontent.com/denoland/rusty_v8/5c15a6995c9bb4bacd3e341b59fff32c909c80bf/LICENSE",
+          "name": "v8-158.1.0-LICENSE.txt",
+          "source": "https://raw.githubusercontent.com/denoland/rusty_v8/f7258fb721d8c52a96ea366a94f67c17c846fbfe/LICENSE",
           "sha256": "1c6356fb751d45f0c53093ebf8a7f5e580e802f51999178e19d60f3ec39e147d"
         }
       ]
