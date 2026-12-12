@@ -72,12 +72,12 @@ if (typeof process.env.GITHUB_TOKEN === "string" && process.env.GITHUB_TOKEN.tri
   githubHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN.trim()}`;
 }
 
-const supportedAliasNames = new Set(["@typescript/native", "typescript"]);
+const supportedAliasNames = new Set(["typescript7", "typescript"]);
 const typescriptTargets = [
   {
     dependency: "TypeScript 7 release compiler",
     registryPackage: "typescript",
-    lockPath: "node_modules/@typescript/native",
+    lockPath: "node_modules/typescript7",
     expectedPackageName: "typescript",
     line: null,
   },

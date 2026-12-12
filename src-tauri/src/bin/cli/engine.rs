@@ -348,7 +348,7 @@ impl CliEngine {
         // become available here. Re-audit `RuntimeOptions`'s field
         // list on every deno_core bump alongside the API-binding
         // audit pinned in Cargo.toml's deno_core pin WHY.
-        // In 0.413, both residual lazy-source tables default to empty,
+        // In 0.414, both residual lazy-source tables default to empty,
         // and the default module loader remains capability-free.
         let mut runtime = JsRuntime::new(RuntimeOptions {
             extensions: vec![],

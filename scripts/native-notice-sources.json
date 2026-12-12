@@ -35,13 +35,13 @@
         }
       ]
     },
-    "deno_core@0.413.0": {
+    "deno_core@0.414.0": {
       "license": "MIT",
-      "revision": "fe7ed012d92c642fd8e5607ac5a45d517538b5c5",
+      "revision": "093d4e3accc89ed4d0125c724f3c41173db0feaf",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/deno_core-0.413.0-LICENSE.md.txt",
-          "url": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "path": "src/assets/licenses/native-sources/deno_core-0.414.0-LICENSE.md.txt",
+          "url": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
@@ -57,24 +57,24 @@
         }
       ]
     },
-    "deno_ops@0.289.0": {
+    "deno_ops@0.290.0": {
       "license": "MIT",
-      "revision": "fe7ed012d92c642fd8e5607ac5a45d517538b5c5",
+      "revision": "093d4e3accc89ed4d0125c724f3c41173db0feaf",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/deno_ops-0.289.0-LICENSE.md.txt",
-          "url": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "path": "src/assets/licenses/native-sources/deno_ops-0.290.0-LICENSE.md.txt",
+          "url": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
     },
-    "deno_v8@0.5.0": {
+    "deno_v8@0.6.0": {
       "license": "MIT",
-      "revision": "fe7ed012d92c642fd8e5607ac5a45d517538b5c5",
+      "revision": "093d4e3accc89ed4d0125c724f3c41173db0feaf",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/deno_v8-0.5.0-LICENSE.md.txt",
-          "url": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "path": "src/assets/licenses/native-sources/deno_v8-0.6.0-LICENSE.md.txt",
+          "url": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
@@ -106,13 +106,13 @@
         }
       ]
     },
-    "serde_v8@0.322.0": {
+    "serde_v8@0.323.0": {
       "license": "MIT",
-      "revision": "fe7ed012d92c642fd8e5607ac5a45d517538b5c5",
+      "revision": "093d4e3accc89ed4d0125c724f3c41173db0feaf",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/serde_v8-0.322.0-LICENSE.md.txt",
-          "url": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/LICENSE.md",
+          "path": "src/assets/licenses/native-sources/serde_v8-0.323.0-LICENSE.md.txt",
+          "url": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
         }
       ]
@@ -133,13 +133,13 @@
         }
       ]
     },
-    "v8@150.4.0": {
+    "v8@158.1.0": {
       "license": "MIT",
-      "revision": "5c15a6995c9bb4bacd3e341b59fff32c909c80bf",
+      "revision": "f7258fb721d8c52a96ea366a94f67c17c846fbfe",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/v8-150.4.0-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/rusty_v8/5c15a6995c9bb4bacd3e341b59fff32c909c80bf/LICENSE",
+          "path": "src/assets/licenses/native-sources/v8-158.1.0-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/denoland/rusty_v8/f7258fb721d8c52a96ea366a94f67c17c846fbfe/LICENSE",
           "sha256": "1c6356fb751d45f0c53093ebf8a7f5e580e802f51999178e19d60f3ec39e147d"
         }
       ]
@@ -324,7 +324,7 @@
       "files": [
         {
           "path": "src/assets/licenses/native-sources/deno-core-Node-MIT.txt",
-          "url": "https://raw.githubusercontent.com/denoland/deno/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/core/00_primordials.js#L4-L23",
+          "url": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/libs/core/00_primordials.js#L4-L23",
           "sha256": "21a82bbee91262a076c2e34533d51d73475d55e889f1c42cf884c86b2a0d5773"
         },
         {
@@ -333,7 +333,7 @@
           "sha256": "4a8894b180b3ebee6c74f1b224067d670f61fa388dec3a32b366b280c6415286"
         }
       ],
-      "package": "deno_core@0.413.0",
+      "package": "deno_core@0.414.0",
       "note": "The Node notice covers 00_primordials.js and 00_infra.js; the Gotham notice covers gotham_state.rs. Comment delimiters were removed from the Node license excerpt without changing its text."
     },
     {
@@ -468,174 +468,154 @@
       "files": [
         {
           "path": "src/assets/licenses/native-sources/V8-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/LICENSE",
           "sha256": "6ab33af8774a0f396ee3aeeb761e3229057682d6f9fa7f572e390c2cb3a6e509"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-LICENSE.v8.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/LICENSE.v8",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/LICENSE.v8",
           "sha256": "4af93c12062c58058378de2397dc1c92bbff9ddfb1d583a01c84127557ce97ca"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-LICENSE.fdlibm.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/LICENSE.fdlibm",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/LICENSE.fdlibm",
           "sha256": "e7115e18444dae09d17f361ddc365fb1d342640fe500796209c63f7c80dfae10"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-LICENSE.strongtalk.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/LICENSE.strongtalk",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/LICENSE.strongtalk",
           "sha256": "6a585a9f466654abc8fc0829d56b1bc987e3a073d31faa03bba37d33640a23cd"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-fp16-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/fp16/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/fp16/LICENSE",
           "sha256": "c91377adafa2f498211a4fe017788e20c38892124673860f068f2919c289193d"
         },
         {
-          "path": "src/assets/licenses/native-sources/V8-third_party-glibc-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/LICENSE",
-          "sha256": "b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe"
-        },
-        {
-          "path": "src/assets/licenses/native-sources/V8-third_party-glibc-branred.c-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/src/sysdeps/ieee754/dbl-64/branred.c",
-          "sha256": "1564cadfebba6136cba4c4c711f5cab48e38631b7b313544efe0c11559c6b07e"
-        },
-        {
-          "path": "src/assets/licenses/native-sources/V8-third_party-glibc-s_sin.c-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/src/sysdeps/ieee754/dbl-64/s_sin.c",
-          "sha256": "5f1e11bb398ed6c1c5df3e4cdc8bb743bc3b10ad0e443bfa03ecaa2fda343147"
-        },
-        {
-          "path": "src/assets/licenses/native-sources/V8-third_party-glibc-endian.h-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/glibc/src/sysdeps/ieee754/dbl-64/endian.h",
-          "sha256": "92d2eeedf6b379a7a4915a6328828c4152ebc772d3b4463657eabf539567fa33"
-        },
-        {
           "path": "src/assets/licenses/native-sources/V8-third_party-highway-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/highway/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/highway/LICENSE",
           "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-inspector_protocol-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/inspector_protocol/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/inspector_protocol/LICENSE",
           "sha256": "450ebb9e9e50c2809d9ca581931fc8946d8d5aa0c8c35aae9ac471342fe4a88e"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-jsoncpp-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/jsoncpp/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/jsoncpp/LICENSE",
           "sha256": "76c45ece83a26117f86f4e349e7df118708e061e87225328fb478ce1e8b3eb86"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-rapidhash-v8-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/rapidhash-v8/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/rapidhash-v8/LICENSE",
           "sha256": "db672df7faf793fbe28b8074fdd10822363e1525816b45c9627754885de842b0"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-re2-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/re2/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/re2/LICENSE",
           "sha256": "6040cda75d90b1738292a631d89934c411ef7ffd543c4d6a1b7edfc8edf29449"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-siphash-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/siphash/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/siphash/LICENSE",
           "sha256": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-utf8-decoder-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/utf8-decoder/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/utf8-decoder/LICENSE",
           "sha256": "3f712e5fbdfdbd5ee7d9b8c8152580220df55de47f4eba2f26c95c4de19ad096"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-v8-builtins-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/v8/builtins/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/v8/builtins/LICENSE",
           "sha256": "b9a6d9320b8f2693e8d41e496ce56caadacaddcca9be2a64a61749278f425cf2"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-v8-codegen-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/v8/codegen/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/v8/codegen/LICENSE",
           "sha256": "17e4f539024be2749ee729d1e2f01d24cef12ece8c9bf18e91a4349be29c80bf"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-valgrind-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/valgrind/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/valgrind/LICENSE",
           "sha256": "ebf25b8ce59c9e8883acd1ca75b6fc121937ca034f666c4077d2be739d2e1622"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-vtune-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/vtune/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/vtune/LICENSE",
           "sha256": "02aea3ade0c02470335987f7d93ffaed877bcefc8414a416e2e548665bb0bfd0"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-third_party-wasm-api-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/third_party/wasm-api/LICENSE",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/third_party/wasm-api/LICENSE",
           "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-src-builtins-builtins-math-xsum.cc-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/src/builtins/builtins-math-xsum.cc",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/src/builtins/builtins-math-xsum.cc",
           "sha256": "4613560c6c4364f8a14208212b74b718a31429d2c1f2c32e4bbd6d6a775da197"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-src-inspector-v8-debugger-script.h-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/src/inspector/v8-debugger-script.h",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/src/inspector/v8-debugger-script.h",
           "sha256": "52a0d264e30c6fefdadc9ea70573b042240cb537e4253fa20d25ff85d07d68a4"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-src-inspector-v8-inspector-impl.h-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/src/inspector/v8-inspector-impl.h",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/src/inspector/v8-inspector-impl.h",
           "sha256": "f49bf04618a133b46c109867e58f60a30a2095caeab785feb66faabfe94e519b"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-src-inspector-v8-inspector-impl.cc-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/src/inspector/v8-inspector-impl.cc",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/src/inspector/v8-inspector-impl.cc",
           "sha256": "652f4e8507ffd951cb05038566a26d168a80f4a07a1fce53f51195b87070d0cc"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-src-inspector-v8-runtime-agent-impl.cc-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/src/inspector/v8-runtime-agent-impl.cc",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/src/inspector/v8-runtime-agent-impl.cc",
           "sha256": "cc9e16719866bcea3cc9bfca203ce7db99a50addc862fe2ad0606a66b6bdff7a"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-src-inspector-injected-script.cc-notice.txt",
-          "url": "https://raw.githubusercontent.com/denoland/v8/ac1e23989121713ca642f6650b34deff7b686896/src/inspector/injected-script.cc",
+          "url": "https://raw.githubusercontent.com/denoland/v8/297f7771e10071f09a77a53b3d1955957e4ceca5/src/inspector/injected-script.cc",
           "sha256": "9223f4874a0ea140744989276f607e1fea653341d252dd94c077112dd953ffd2"
         }
       ],
-      "package": "v8@150.4.0",
-      "note": "Rusty V8 v150.4.0 pins denoland/v8 at ac1e23989121713ca642f6650b34deff7b686896. These license texts conservatively include platform-specific components. The Windows upstream build enables Clang/libm and includes LGPL-2.1-or-later glibc math code; distribution must also satisfy applicable source-availability obligations. The glibc source notices preserve the three distinct copyright and permission headers in the selected math source set."
+      "package": "v8@158.1.0",
+      "note": "Rusty V8 v158.1.0 pins denoland/v8 at 297f7771e10071f09a77a53b3d1955957e4ceca5. These notices include platform-specific components. V8 uses LLVM libc for math functions including sin and cos. The LLVM libc license appears in the pinned submodule notices."
     },
     {
       "name": "V8 pinned submodule notices",
       "files": [
         {
           "path": "src/assets/licenses/native-sources/V8-ICU-LICENSE.txt",
-          "url": "https://chromium.googlesource.com/chromium/deps/icu/+/ee5f27adc28bd3f15b2c293f726d14d2e336cbd5/LICENSE?format=TEXT",
-          "sha256": "451167c55c0fa447cc2d5632714f5e3c567fe4f1e1badefab2c1333852198aca"
+          "url": "https://chromium.googlesource.com/chromium/deps/icu/+/2a51536dfb3b448bdf3dae70c782ea2879c90904/LICENSE?format=TEXT",
+          "sha256": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-Abseil-LICENSE.txt",
-          "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/d16e32215c3ab90ba57c2e904a5344d85c7353e4/LICENSE?format=TEXT",
+          "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/9a0a43cbad88a77703bd73093011a62bbe0a6740/LICENSE?format=TEXT",
           "sha256": "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-libcxx-LICENSE.TXT.txt",
-          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxx/+/5abc7f839700f0f17338434e1c1c6a8c87c00c11/LICENSE.TXT?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxx/+/9ba7713d3a0f1e179904c984bb626748b15e57d6/LICENSE.TXT?format=TEXT",
           "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-libcxxabi-LICENSE.TXT.txt",
-          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxxabi/+/8f11bb1d4438d0239d0dfc1bd9456a9f31629dda/LICENSE.TXT?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxxabi/+/440f88852530ac197479edb1463dda1916692cce/LICENSE.TXT?format=TEXT",
           "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-libunwind-LICENSE.TXT.txt",
-          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libunwind/+/d6c7a21e978f0adaa43accaad53bc64f0b64f6ec/LICENSE.TXT?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libunwind/+/9e44ea2ff4f53a60c2a3d2b6f511d7bab9ab12f0/LICENSE.TXT?format=TEXT",
           "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-libc-LICENSE.TXT.txt",
-          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libc/+/9309c117ebae84dd2f9df1ef99de4782162527d5/LICENSE.TXT?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libc/+/631cc29c6dde5bafcf4b22674af6ecad67147977/LICENSE.TXT?format=TEXT",
           "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47"
         },
         {
@@ -660,22 +640,22 @@
         },
         {
           "path": "src/assets/licenses/native-sources/V8-fast-float-LICENSE-APACHE.txt",
-          "url": "https://chromium.googlesource.com/external/github.com/fastfloat/fast_float/+/05087a303dad9c98768b33c829d398223a649bc6/LICENSE-APACHE?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/fastfloat/fast_float/+/42f254836ee416ffcf2f4e6576260003ac33d48c/LICENSE-APACHE?format=TEXT",
           "sha256": "097a889aa954d04e088b790b10a4014d6189561d0a6013935a73ce3d4ddaaf06"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-fast-float-LICENSE-BOOST.txt",
-          "url": "https://chromium.googlesource.com/external/github.com/fastfloat/fast_float/+/05087a303dad9c98768b33c829d398223a649bc6/LICENSE-BOOST?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/fastfloat/fast_float/+/42f254836ee416ffcf2f4e6576260003ac33d48c/LICENSE-BOOST?format=TEXT",
           "sha256": "8d8291caf1cee26d23acf3eb67c9f9a2d58f1c681b16a4fbe8cbfb9e3c0b5a9b"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-fast-float-LICENSE-MIT.txt",
-          "url": "https://chromium.googlesource.com/external/github.com/fastfloat/fast_float/+/05087a303dad9c98768b33c829d398223a649bc6/LICENSE-MIT?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/fastfloat/fast_float/+/42f254836ee416ffcf2f4e6576260003ac33d48c/LICENSE-MIT?format=TEXT",
           "sha256": "e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6"
         },
         {
           "path": "src/assets/licenses/native-sources/V8-FP16-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/Maratyszcza/FP16/3d2de1816307bac63c16a297e8c4dc501b4076df/LICENSE",
+          "url": "https://raw.githubusercontent.com/Maratyszcza/FP16/782eea126dc5c755827be751a099eb01826175cf/LICENSE",
           "sha256": "17e4f539024be2749ee729d1e2f01d24cef12ece8c9bf18e91a4349be29c80bf"
         },
         {
@@ -684,8 +664,8 @@
           "sha256": "204bbed08ddeeecb362b4da36d3479a0167b7356a9d6024a24f9833affbe228a"
         }
       ],
-      "package": "v8@150.4.0",
-      "note": "Submodule revisions are pinned by Rusty V8 commit 5c15a6995c9bb4bacd3e341b59fff32c909c80bf. The ICU file includes data notices; the simdutf source excerpt preserves additional BSD terms for SIMD detection. Some components are platform-specific."
+      "package": "v8@158.1.0",
+      "note": "Submodule revisions are pinned by Rusty V8 commit f7258fb721d8c52a96ea366a94f67c17c846fbfe. The ICU file includes data notices; the simdutf source excerpt preserves additional BSD terms for SIMD detection. Some components are platform-specific."
     },
     {
       "name": "Rust standard library 1.100.1",
