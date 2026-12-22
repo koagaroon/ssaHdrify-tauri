@@ -477,6 +477,7 @@ fn refresh_cache_errors_sanitize_paths_and_limit_delete_guidance() {
 /// take `&GlobalOptions` for stat-failure warning localization.
 fn test_globals() -> GlobalOptions {
     GlobalOptions {
+        input_encoding: None,
         output_dir: None,
         overwrite: false,
         dry_run: false,
@@ -500,6 +501,7 @@ fn decode_warning_flags_are_independent_and_counted_once() {
                 encoding_id: "UTF-16LE".into(),
                 had_bom: false,
                 lossy,
+                ambiguous_guess: false,
                 inferred_without_bom: inferred,
                 source_revision: String::new(),
                 source_byte_length: 0,

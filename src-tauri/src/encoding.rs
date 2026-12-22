@@ -51,6 +51,7 @@ fn decoded_result(
         encoding_id: encoding_id.to_string(),
         had_bom,
         lossy,
+        ambiguous_guess: false,
         inferred_without_bom,
         source_revision: source_revision(source_bytes),
         source_byte_length: source_bytes.len() as u64,
@@ -104,9 +105,58 @@ fn sanitize_io_error(e: &std::io::Error, action: &str) -> String {
 
 // ── Internal helpers (exported for tests) ────────────────
 
-/// Detect encoding and decode bytes to UTF-8. Shared logic for both the
-/// Tauri command and unit tests (which can't call Tauri commands directly).
-pub(crate) fn decode_bytes(bytes: &[u8]) -> Result<ReadTextResult, String> {
+/// The command line and GUI use the same aliases. A replacement decoder
+/// would discard the subtitle, so it is never a valid user choice.
+pub fn input_encoding(label: &str) -> Result<Option<&'static encoding_rs::Encoding>, String> {
+    if label.eq_ignore_ascii_case("auto") {
+        return Ok(None);
+    }
+    if label.is_empty() || label.len() > 40 || !label.bytes().all(|c| c.is_ascii_graphic()) {
+        return Err("Invalid input encoding label".to_string());
+    }
+    encoding_rs::Encoding::for_label_no_replacement(label.as_bytes())
+        .map(Some)
+        .ok_or_else(|| "Unsupported input encoding. Choose auto or a supported encoding label such as UTF-8 or GBK.".to_string())
+}
+
+fn decode_with_input_encoding(
+    bytes: &[u8],
+    selected: Option<&'static encoding_rs::Encoding>,
+) -> Result<ReadTextResult, String> {
+    let Some(encoding) = selected else {
+        return decode_bytes(bytes);
+    };
+    reject_utf32_bom(bytes)?;
+    if let Some(result) = detect_bom(bytes) {
+        if result.encoding_id != encoding.name() {
+            return Err(format!(
+                "Selected {} conflicts with the file's {} byte-order mark. Use Auto or the matching encoding.",
+                encoding.name(), result.encoding_id
+            ));
+        }
+        return Ok(result);
+    }
+    if bytes.len() >= 8 && looks_like_bomless_utf32(bytes) {
+        return Err("UTF-32 subtitle encoding is not supported".to_string());
+    }
+    let (text, lossy) = encoding.decode_without_bom_handling(bytes);
+    if text.contains('\0') {
+        return Err(
+            "Selected encoding produced NUL characters. Check the input encoding.".to_string(),
+        );
+    }
+    Ok(decoded_result(
+        text.into_owned(),
+        encoding.name().to_string(),
+        encoding.name(),
+        false,
+        lossy,
+        false,
+        bytes,
+    ))
+}
+
+fn reject_utf32_bom(bytes: &[u8]) -> Result<(), String> {
     // Reject 4-byte UTF-32 BOMs before UTF-16 BOM sniffing: UTF-32LE begins
     // with `FF FE 00 00`, which would otherwise match UTF-16LE's `FF FE` prefix.
     if bytes.starts_with(&[0xFF, 0xFE, 0x00, 0x00]) || bytes.starts_with(&[0x00, 0x00, 0xFE, 0xFF])
@@ -114,6 +164,11 @@ pub(crate) fn decode_bytes(bytes: &[u8]) -> Result<ReadTextResult, String> {
         return Err("UTF-32 subtitle encoding is not supported".to_string());
     }
 
+    Ok(())
+}
+
+pub(crate) fn decode_bytes(bytes: &[u8]) -> Result<ReadTextResult, String> {
+    reject_utf32_bom(bytes)?;
     // 1. BOM detection
     if let Some(result) = detect_bom(bytes) {
         return Ok(result);
@@ -172,7 +227,7 @@ pub(crate) fn decode_bytes(bytes: &[u8]) -> Result<ReadTextResult, String> {
         ));
     }
 
-    Ok(decoded_result(
+    let mut result = decoded_result(
         cow.into_owned(),
         encoding.name().to_string(),
         encoding.name(),
@@ -180,7 +235,18 @@ pub(crate) fn decode_bytes(bytes: &[u8]) -> Result<ReadTextResult, String> {
         false,
         false,
         bytes,
-    ))
+    );
+    // Subtitle headers and timestamps may dwarf the actual dialogue.
+    // Count only high bytes, stopping as soon as there is enough evidence.
+    // Even valid UTF-8 can be a different legacy string (GBK D0 BB D0 BB).
+    const SHORT_SAMPLE_BYTES: usize = 24;
+    let evidence = bytes
+        .iter()
+        .filter(|byte| !byte.is_ascii())
+        .take(SHORT_SAMPLE_BYTES + 1)
+        .count();
+    result.ambiguous_guess = (1..=SHORT_SAMPLE_BYTES).contains(&evidence);
+    Ok(result)
 }
 
 /// Result of reading a text file with encoding detection.
@@ -197,6 +263,8 @@ pub struct ReadTextResult {
     pub had_bom: bool,
     /// Whether decoding replaced malformed source bytes.
     pub lossy: bool,
+    /// Auto-detection had little non-ASCII evidence, even if all bytes decoded.
+    pub ambiguous_guess: bool,
     /// True only when UTF-16LE/BE was inferred conservatively without a BOM.
     pub inferred_without_bom: bool,
     /// SHA-256 of the exact source bytes used for this decoded result.
@@ -356,6 +424,15 @@ pub fn read_text_detect_encoding_inner(
     path: &str,
     is_allowed: impl Fn(&Path) -> bool,
 ) -> Result<ReadTextResult, String> {
+    read_subtitle_with_encoding(path, None, is_allowed)
+}
+
+pub fn read_subtitle_with_encoding(
+    path: &str,
+    input_label: Option<&str>,
+    is_allowed: impl Fn(&Path) -> bool,
+) -> Result<ReadTextResult, String> {
+    let selected = input_encoding(input_label.unwrap_or("auto"))?;
     let bytes = read_scoped_regular_file(
         path,
         ScopedReadSpec {
@@ -369,7 +446,7 @@ pub fn read_text_detect_encoding_inner(
         is_allowed,
     )?;
 
-    decode_bytes(&bytes)
+    decode_with_input_encoding(&bytes, selected)
 }
 
 /// Stream-hash the exact bytes of a subtitle file under the same scoped/reparse/size
@@ -422,9 +499,12 @@ pub(crate) fn read_subtitle_source_revision_inner(
 pub fn read_text_detect_encoding(
     app: tauri::AppHandle,
     path: String,
+    input_encoding: Option<String>,
 ) -> Result<ReadTextResult, String> {
     let scope = crate::fs_policy::app_fs_scope(&app)?;
-    read_text_detect_encoding_inner(&path, move |p| scope.is_allowed(p))
+    read_subtitle_with_encoding(&path, input_encoding.as_deref(), move |p| {
+        scope.is_allowed(p)
+    })
 }
 
 /// Read a `.json` or `.csv` timing-map file as UTF-8 text under the same
@@ -906,6 +986,53 @@ mod tests {
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn warn_for_short_non_ascii_guesses_even_when_the_bytes_are_valid_utf8() {
+        let ascii = b"1\r\n00:00:01,000 --> 00:00:02,000\r\n";
+        assert!(!decode_bytes(ascii).unwrap().ambiguous_guess);
+        for text in ["你好", "谢谢", "我们"] {
+            let (gbk, _, _) = encoding_rs::GBK.encode(text);
+            let bytes = [ascii.as_slice(), &gbk].concat();
+            let auto = decode_bytes(&bytes).unwrap();
+            assert!(auto.ambiguous_guess, "{}", auto.encoding_id);
+            let explicit =
+                decode_with_input_encoding(&bytes, input_encoding("GBK").unwrap()).unwrap();
+            assert_eq!(explicit.encoding_id, "GBK");
+            assert!(!explicit.ambiguous_guess && !explicit.lossy);
+            assert!(explicit.text.ends_with(text));
+            assert_eq!(explicit.source_revision, auto.source_revision);
+        }
+        let boundary = "é".repeat(12);
+        assert!(decode_bytes(boundary.as_bytes()).unwrap().ambiguous_guess);
+        let beyond = "é".repeat(11) + "你";
+        assert!(!decode_bytes(beyond.as_bytes()).unwrap().ambiguous_guess);
+        let mut marked = b"\xef\xbb\xbf".to_vec();
+        marked.extend_from_slice(boundary.as_bytes());
+        assert!(!decode_bytes(&marked).unwrap().ambiguous_guess);
+    }
+
+    #[test]
+    fn explicit_decoder_keeps_unicode_guards_and_never_hides_damaged_input() {
+        let utf8 = input_encoding("utf8").unwrap();
+        assert!(decode_with_input_encoding(b"\xff", utf8).unwrap().lossy);
+        assert!(decode_with_input_encoding(b"\xff\xfe\0\0", utf8).is_err());
+        assert!(decode_with_input_encoding(b"\xfe\xff\0a", utf8).is_err());
+        assert!(decode_with_input_encoding(b"a\0b\0", utf8).is_err());
+        let text = "1\n00:00:01,000 --> 00:00:02,000\n谢谢\n";
+        let utf16 = input_encoding("UTF-16LE").unwrap();
+        let le = encode_utf16_without_bom(text, true);
+        let explicit = decode_with_input_encoding(&le, utf16).unwrap();
+        assert_eq!(explicit.text, text);
+        assert!(!explicit.inferred_without_bom && !explicit.had_bom);
+        let marked = [b"\xff\xfe".as_slice(), &le].concat();
+        assert!(decode_with_input_encoding(&marked, utf16).unwrap().had_bom);
+        let utf32 = encode_utf32_without_bom(text, true);
+        assert!(decode_with_input_encoding(&utf32, utf16).is_err());
+        for bad in ["", "replacement", "not-an-encoding", "UTF-32", "gbk\n"] {
+            assert!(input_encoding(bad).is_err());
+        }
     }
 
     #[test]

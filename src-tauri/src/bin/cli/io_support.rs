@@ -81,11 +81,51 @@ pub(super) fn format_oversized_caption_warning(
     Some(vec![message])
 }
 
+pub(super) fn read_subtitle(
+    globals: &GlobalOptions,
+    input: &str,
+) -> Result<app_lib::encoding::ReadTextResult, String> {
+    app_lib::encoding::read_subtitle_with_encoding(input, globals.input_encoding.as_deref(), |_| {
+        true
+    })
+}
+
+pub(super) fn lossy_input_error(globals: &GlobalOptions) -> String {
+    localize(
+        globals,
+        "source decoding was lossy. No output written. Check --input-encoding and the source file."
+            .to_string(),
+        "源文件解码有损，未写入输出。请检查 --input-encoding 和源文件。".to_string(),
+    )
+}
+
+pub(super) fn refused_lossy_input(
+    globals: &GlobalOptions,
+    input: &Path,
+    output: Option<String>,
+    result: &app_lib::encoding::ReadTextResult,
+) -> FileReport {
+    let mut report = failed_report(
+        input,
+        output,
+        Some(result.encoding.clone()),
+        lossy_input_error(globals),
+    );
+    report.warnings = format_decode_warnings(globals, result);
+    report
+}
+
 pub(super) fn format_decode_warnings(
     globals: &GlobalOptions,
     result: &app_lib::encoding::ReadTextResult,
 ) -> Option<Vec<String>> {
     let mut warnings = Vec::new();
+    if result.ambiguous_guess {
+        warnings.push(localize(globals,
+            format!("Guessed {} from very little non-ASCII text. Verify the text or specify --input-encoding.", result.encoding_id),
+            format!("非 ASCII 文本较少，推测编码为 {}。请核对文字或使用 --input-encoding 指定编码。", result.encoding_id),
+        ));
+    }
     if result.inferred_without_bom {
         warnings.push(localize(
             globals,
@@ -103,11 +143,11 @@ pub(super) fn format_decode_warnings(
         warnings.push(localize(
             globals,
             format!(
-                "Decoding {} replaced malformed source bytes with replacement characters (U+FFFD). Some text may be damaged; verify the output.",
+                "Decoding {} replaced malformed source bytes with replacement characters (U+FFFD). Check the input encoding.",
                 result.encoding_id
             ),
             format!(
-                "解码 {} 时已将格式错误的源字节替换为替代字符（U+FFFD）。部分文本可能已损坏，请核对输出。",
+                "解码 {} 时已将格式错误的源字节替换为替代字符（U+FFFD）。请检查输入编码。",
                 result.encoding_id
             ),
         ));

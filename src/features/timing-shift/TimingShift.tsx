@@ -1,5 +1,6 @@
 import { List, type RowComponentProps } from "react-window";
 import { LogPanel } from "../../lib/LogPanel";
+import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
 import { DropErrorBanner } from "../../lib/DropErrorBanner";
 import NumberInput from "../../lib/NumberInput";
 import { renderSubtitleFileStrip } from "../../lib/subtitle-file-strip";
@@ -51,6 +52,8 @@ function PreviewRow({
 export default function TimingShift() {
   const {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     mode,
     setMode,
     timingMap,
@@ -93,6 +96,7 @@ export default function TimingShift() {
     thresholdInvalid,
     thresholdExceedsFile,
     busy,
+    saving,
     saveDisabled,
     saveLabel,
     handlePickFiles,
@@ -156,7 +160,7 @@ export default function TimingShift() {
         ),
         trailingActions: (
           <>
-            {busy && (
+            {saving && (
               <button
                 type="button"
                 onClick={requestCancel}
@@ -190,6 +194,13 @@ export default function TimingShift() {
 
       {/* Selection-rejected banner */}
       <DropErrorBanner message={dropError} onDismiss={() => setDropError(null)} />
+
+      <SubtitleEncodingControls
+        filePaths={filePaths}
+        value={inputEncoding}
+        onChange={handleInputEncodingChange}
+        disabled={busy}
+      />
 
       {/* Timing-map load/parse error banner */}
       <DropErrorBanner message={timingMapError} onDismiss={() => setTimingMapError(null)} />

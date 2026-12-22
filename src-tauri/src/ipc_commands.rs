@@ -41,9 +41,10 @@ pub async fn expand_dropped_paths(
 pub async fn read_text_detect_encoding(
     app: tauri::AppHandle,
     path: String,
+    input_encoding: Option<String>,
 ) -> Result<ReadTextResult, String> {
     run_blocking_command("read_text_detect_encoding", move || {
-        crate::encoding::read_text_detect_encoding(app, path)
+        crate::encoding::read_text_detect_encoding(app, path, input_encoding)
     })
     .await
 }
@@ -253,6 +254,7 @@ pub async fn safe_write_style_edit_output(
     expected_revision: String,
     output_path: String,
     content: String,
+    encoding_options: Option<crate::safe_io::StyleEncodingOptions>,
 ) -> Result<(), String> {
     run_blocking_command("safe_write_style_edit_output", move || {
         crate::safe_io::safe_write_style_edit_output(
@@ -261,6 +263,7 @@ pub async fn safe_write_style_edit_output(
             expected_revision,
             output_path,
             content,
+            encoding_options,
         )
     })
     .await

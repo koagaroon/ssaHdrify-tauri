@@ -822,8 +822,7 @@ pub(super) fn process_one_chain_input(
     // Read input via existing encoding-aware path. Honors the same
     // size cap, BOM detection, and fallback-on-canonicalize-failure
     // semantics every other CLI subcommand uses.
-    let read_result = match app_lib::encoding::read_text_detect_encoding_inner(&input_str, |_| true)
-    {
+    let read_result = match read_subtitle(globals, &input_str) {
         Ok(r) => r,
         Err(err) => {
             evict_predicted(seen_outputs);
@@ -833,6 +832,11 @@ pub(super) fn process_one_chain_input(
     builder.set_encoding(read_result.encoding.clone());
     if let Some(warnings) = format_decode_warnings(globals, &read_result) {
         builder.extend_warnings(warnings);
+    }
+
+    if read_result.lossy {
+        evict_predicted(seen_outputs);
+        return builder.into_failed(lossy_input_error(globals));
     }
 
     // Build the JSON payload matching the TS-side ChainRunRequest.

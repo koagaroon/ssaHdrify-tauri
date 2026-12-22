@@ -259,13 +259,35 @@ export const strings = {
     zh: "已跳过 {0}：输出路径重复",
   },
   msg_read_error: { en: "Error reading {0}: {1}", zh: "读取 {0} 出错：{1}" },
+  encoding_input: { en: "Input encoding", zh: "输入编码" },
+  encoding_auto: { en: "Auto-detect", zh: "自动检测" },
+  encoding_batch_hint: {
+    en: "Applies to all files in this tab. Check a preview if characters look wrong.",
+    zh: "适用于此页的所有文件。若文字显示异常，请核对预览。",
+  },
+  encoding_preview: { en: "Preview text", zh: "预览文字" },
+  encoding_hide_preview: { en: "Hide preview", zh: "收起预览" },
+  encoding_preview_file: { en: "File to preview", zh: "预览文件" },
+  encoding_reading: { en: "Reading preview…", zh: "正在读取预览…" },
+  encoding_empty: { en: "No text to preview", zh: "没有可预览的文字" },
+  encoding_output: { en: "Output encoding", zh: "输出编码" },
+  encoding_original: { en: "Preserve original", zh: "保留原编码" },
+  encoding_utf8: { en: "UTF-8 without BOM", zh: "UTF-8（无 BOM）" },
+  msg_encoding_guess: {
+    en: "{0} has little non-ASCII text. {1} is a guess. Check the preview and choose the input encoding if needed.",
+    zh: "{0} 的非 ASCII 文字较少，推测编码为 {1}。请核对预览，必要时手动选择输入编码。",
+  },
+  msg_encoding_refused: {
+    en: "Cannot decode {0} losslessly as {1}. Check the input encoding or source file.",
+    zh: "无法以 {1} 无损读取 {0}。请检查输入编码或源文件。",
+  },
   msg_inferred_utf16: {
     en: "{0}: detected BOM-less {1} from its byte pattern. This is a best-effort guess; verify the preview or output.",
     zh: "已根据字节模式将 {0} 推测为无 BOM 的 {1} 编码。此结果并非完全确定，请核对预览或输出。",
   },
   msg_lossy_decoding: {
-    en: "{0}: some source bytes could not be decoded as {1} and were replaced with �. Check the output text.",
-    zh: "{0}：部分源字节无法按 {1} 解码，已替换为 �。请核对输出文本。",
+    en: "{0}: some source bytes could not be decoded as {1} and appear as � in the preview. Check the input encoding.",
+    zh: "{0}：部分源字节无法按 {1} 解码，预览中显示为 �。请检查输入编码。",
   },
   msg_complete_warnings: {
     en: "Complete: {0}/{1} file(s) written, {2} with warnings (see log)",
@@ -1049,8 +1071,8 @@ export const strings = {
     zh: "批量解码文本超过 {1} MB 内存上限（已达 {0} MB）。请拆分选择。",
   },
   msg_style_lossy_encoding: {
-    en: "Cannot safely edit {0}: its text encoding could not be decoded without data loss.",
-    zh: "无法安全编辑 {0}：该文件的文本编码无法无损解码。",
+    en: "Cannot read {0} without losing text. Check the input encoding or source file.",
+    zh: "无法无损读取 {0}。请检查输入编码或源文件。",
   },
   msg_style_parse_error: {
     en: "Cannot analyze {0}: {1}",

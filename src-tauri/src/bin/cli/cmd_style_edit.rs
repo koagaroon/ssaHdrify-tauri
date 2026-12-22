@@ -107,21 +107,14 @@ fn process_style_edit_file(
     }
     let mut reservation = OutputReservation::new(seen_outputs, key);
 
-    let read_result = match app_lib::encoding::read_text_detect_encoding_inner(&input, |_| true) {
+    let read_result = match read_subtitle(globals, &input) {
         Ok(result) => result,
         Err(error) => return failed_report(&input_path, Some(output), None, error),
     };
-    let warnings = format_decode_warnings(globals, &read_result);
     if read_result.lossy {
-        let mut report = failed_report(
-            &input_path,
-            Some(output),
-            Some(read_result.encoding),
-            "source decoding was lossy; refusing to write an irreversible style edit".to_string(),
-        );
-        report.warnings = warnings;
-        return report;
+        return refused_lossy_input(globals, &input_path, Some(output), &read_result);
     }
+    let warnings = format_decode_warnings(globals, &read_result);
 
     let applied = match engine.apply_style_edit(&engine::StyleEditCliRequest {
         input_path: input.clone(),
@@ -162,18 +155,33 @@ fn process_style_edit_file(
         return report;
     }
 
+    let encoding_options = app_lib::safe_io::StyleEncodingOptions {
+        input_encoding: globals.input_encoding.clone(),
+        utf8_output: args.output_encoding == "utf-8",
+    };
     if globals.dry_run {
+        if let Err(error) = encoding_options.validate_output(
+            &applied.content,
+            &read_result.encoding_id,
+            read_result.had_bom,
+        ) {
+            let mut report =
+                failed_report(&input_path, Some(output), Some(read_result.encoding), error);
+            report.warnings = warnings;
+            return report;
+        }
         reservation.keep();
         let mut report = planned_report(&input_path, Some(output), Some(read_result.encoding));
         report.warnings = warnings;
         return report;
     }
 
-    if let Err(error) = app_lib::safe_io::safe_write_style_edit_output_inner(
+    if let Err(error) = app_lib::safe_io::write_style_edit_with_encoding(
         &input,
         &read_result.source_revision,
         &output,
         &applied.content,
+        &encoding_options,
         |_| true,
     ) {
         let mut report =

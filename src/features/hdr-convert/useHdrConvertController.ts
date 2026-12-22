@@ -72,6 +72,7 @@ const COMMON_FONTS_SET = new Set<string>(COMMON_FONTS);
 
 export function useHdrConvertController() {
   const { t } = useI18n();
+  const [inputEncoding, setInputEncoding] = useState("auto");
   const { hdrFiles, setHdrFiles, clearFile, isFileInUse, findLoadedInputConflictKeys } =
     useFileContext();
   const [eotf, setEotf] = useState<Eotf>("PQ");
@@ -210,6 +211,12 @@ export function useHdrConvertController() {
     templateInvalid,
     fpsInvalid,
   });
+
+  const handleInputEncodingChange = (encoding: string) => {
+    if (busyRef.current || processing) return;
+    setInputEncoding(encoding);
+    setLastActionResult(null);
+  };
 
   const handleSelectFiles = useCallback(async () => {
     if (busyRef.current || processing) return;
@@ -399,11 +406,17 @@ export function useHdrConvertController() {
             let content: string;
             let fileWarned = false;
             try {
-              content = await readText(filePath, (read) => {
-                const warnings = textDecodingWarnings(read, fileName, t);
-                fileWarned = warnings.length > 0;
-                for (const warning of warnings) addLog(warning, "warn");
-              });
+              content = await readText(
+                filePath,
+                (read) => {
+                  if (read.lossy)
+                    throw new Error(t("msg_encoding_refused", fileName, read.encodingId));
+                  const warnings = textDecodingWarnings(read, fileName, t);
+                  fileWarned = warnings.length > 0;
+                  for (const warning of warnings) addLog(warning, "warn");
+                },
+                inputEncoding
+              );
             } catch (e) {
               failedCount++;
               addLog(t("msg_read_error", fileName, sanitizeError(e)), "error");
@@ -478,6 +491,7 @@ export function useHdrConvertController() {
   }, [
     hdrFiles,
     findLoadedInputConflictKeys,
+    inputEncoding,
     processing,
     brightnessInvalid,
     styleNumberInvalid,
@@ -507,6 +521,8 @@ export function useHdrConvertController() {
 
   return {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     hdrFiles,
     eotf,
     setEotf,

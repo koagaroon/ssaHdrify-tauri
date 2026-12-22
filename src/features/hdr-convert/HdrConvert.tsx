@@ -5,6 +5,7 @@ import NumberInput from "../../lib/NumberInput";
 import NitViz from "./NitViz";
 import { type HdrFpsMode } from "./hdr-style-ui-state";
 import { LogPanel } from "../../lib/LogPanel";
+import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
 import { DropErrorBanner } from "../../lib/DropErrorBanner";
 import { renderSubtitleFileStrip } from "../../lib/subtitle-file-strip";
 import { COMMON_FONTS, useHdrConvertController } from "./useHdrConvertController";
@@ -28,6 +29,8 @@ function hexToAssColor(htmlHex: string): string {
 export default function HdrConvert() {
   const {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     hdrFiles,
     eotf,
     setEotf,
@@ -136,6 +139,13 @@ export default function HdrConvert() {
 
       {/* Selection-rejected banner */}
       <DropErrorBanner message={dropError} onDismiss={() => setDropError(null)} />
+
+      <SubtitleEncodingControls
+        filePaths={hdrFiles?.filePaths ?? []}
+        value={inputEncoding}
+        onChange={handleInputEncodingChange}
+        disabled={processing}
+      />
 
       {/* Drop-zone discoverability hint */}
       {!hdrFiles && !dropError && (

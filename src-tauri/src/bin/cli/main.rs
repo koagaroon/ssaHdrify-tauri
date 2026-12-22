@@ -117,6 +117,14 @@ fn run() -> Result<ExitCode, String> {
         mut globals,
         command,
     } = Cli::parse();
+    if globals.input_encoding.is_some()
+        && matches!(
+            command,
+            Command::Licenses | Command::Rename(_) | Command::RefreshFonts(_)
+        )
+    {
+        return Err("--input-encoding requires a command that reads subtitle text".to_string());
+    }
     if !matches!(command, Command::Licenses) {
         normalize_global_paths(&mut globals)?;
     }

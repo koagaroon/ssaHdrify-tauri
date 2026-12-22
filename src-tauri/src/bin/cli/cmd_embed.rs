@@ -242,7 +242,7 @@ pub(super) fn diagnose_font_file(
         );
     }
 
-    let read_result = match app_lib::encoding::read_text_detect_encoding_inner(&input, |_| true) {
+    let read_result = match read_subtitle(ctx.globals, &input) {
         Ok(result) => result,
         Err(error) => return (failed_report(&input_path, None, None, error), Vec::new()),
     };
@@ -540,7 +540,7 @@ pub(super) fn process_embed_file(
         return (planned_report(&input_path, Some(output), None), Vec::new());
     }
 
-    let read_result = match app_lib::encoding::read_text_detect_encoding_inner(&input, |_| true) {
+    let read_result = match read_subtitle(globals, &input) {
         Ok(result) => result,
         Err(error) => {
             return (
@@ -549,6 +549,12 @@ pub(super) fn process_embed_file(
             )
         }
     };
+    if read_result.lossy {
+        return (
+            refused_lossy_input(globals, &input_path, Some(output), &read_result),
+            Vec::new(),
+        );
+    }
     let mut warnings = format_decode_warnings(globals, &read_result).unwrap_or_default();
 
     let plan_request = engine::FontEmbedPlanRequest {

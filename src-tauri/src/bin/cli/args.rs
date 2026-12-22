@@ -20,8 +20,19 @@ pub(super) struct Cli {
     pub(super) command: Command,
 }
 
+fn parse_input_encoding(label: &str) -> Result<String, String> {
+    app_lib::encoding::input_encoding(label)
+        .map(|encoding| encoding.map_or("auto", |codec| codec.name()).to_string())
+}
+
 #[derive(Args, Debug)]
 pub(super) struct GlobalOptions {
+    /// Subtitle input encoding for this batch (auto, UTF-8, GBK, Big5, Shift_JIS, etc.).
+    /// Place before chain. Applies only to subtitle text, never timing maps.
+    /// 字幕输入编码，默认自动检测。请在 chain 前指定，不影响时间映射文件。
+    #[arg(long, global = true, value_name = "LABEL", value_parser = parse_input_encoding)]
+    pub(super) input_encoding: Option<String>,
+
     /// Output directory. Defaults to each input file's directory. 输出目录；不指定时为每个输入文件所在目录。
     #[arg(long, global = true, value_name = "DIR")]
     pub(super) output_dir: Option<PathBuf>,
@@ -458,6 +469,11 @@ impl RenameMode {
         .multiple(true)
 ))]
 pub(super) struct StyleEditArgs {
+    /// Preserve the input encoding and BOM, or explicitly save UTF-8 without a BOM.
+    /// 默认保留原编码及字节顺序标记，也可另存为无 BOM 的 UTF-8。
+    #[arg(long, value_parser = ["original", "utf-8"], default_value = "original")]
+    pub(super) output_encoding: String,
+
     /// Target font family name for ASS/SSA `Style:` rows. 要写入 ASS/SSA `Style:` 行的目标字体族名称。
     #[arg(long = "font-family", value_name = "FAMILY")]
     pub(super) font_family: Option<String>,
