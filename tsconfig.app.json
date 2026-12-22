@@ -35,7 +35,7 @@
     /* `arr[i]` typed `T | undefined` instead of `T`. `strict: true`
        does NOT include this; it's a separate flag that surfaces an
        off-by-one regression class — hot paths in
-       subtitle parsing, chain segmentation, and fontcull boundaries
+       subtitle parsing, chain segmentation, and Skera boundaries
        use indexed access where a length-mismatch between sibling
        arrays would otherwise read `undefined` silently. Call sites
        guard with explicit length checks / `??` fallbacks. */

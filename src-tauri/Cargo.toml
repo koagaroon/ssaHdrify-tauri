@@ -70,11 +70,10 @@ rusqlite = { version = "0.44.0", features = ["bundled"] }
 chardetng = "1.0"
 encoding_rs = "0.8"
 sha2 = "0.11.3"
-fontcull = "2"
-fontcull-klippa = "0.1"
-fontcull-skrifa = "0.39"
-fontcull-read-fonts = "0.38"
-fontcull-write-fonts = "0.44"
+skera = "0.10.0"
+skrifa = "0.50.0"
+read-fonts = "0.47.0"
+write-fonts = "0.56.0"
 unicode-normalization = "0.1"
 sys-locale = "0.3"
 env_logger = "0.11"
@@ -102,9 +101,9 @@ glob = "0.3.3"
 # the way. Keep this comment if the profile block is reorganized.
 # `panic = "abort"` is INTENTIONALLY ABSENT.
 # `fonts::subset_font` uses `std::panic::catch_unwind` to recover
-# from fontcull panics on malformed font data — that recovery path
+# from subsetting panics on malformed font data — that recovery path
 # requires the unwind runtime to be present. Enabling `panic =
-# "abort"` would turn fontcull panics into immediate process exits
+# "abort"` would turn subsetting panics into immediate process exits
 # (the subset call would never get a chance to translate the panic
 # into the user-visible "Subset panic: …" Err string the GUI / CLI
 # both rely on). The release-size win from `panic = "abort"` (~50–100

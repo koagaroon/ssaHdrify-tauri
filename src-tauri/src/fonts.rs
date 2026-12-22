@@ -6,7 +6,7 @@
 //! - `session_db`: session SQLite index and `USER_FONT_LOOKUP_SQL` resolution
 //! - `name_table`: OpenType/TTC name decoding and `cmap` sanitization
 //! - `scan`: bounded directory/file discovery, preflight, and cancellation
-//! - `subset`: system font lookup, provenance gating, and `fontcull` subsetting
+//! - `subset`: system font lookup, provenance gating, and `Skera` subsetting
 
 mod name_table;
 mod scan;
@@ -148,7 +148,7 @@ const SCAN_BATCH_INTERVAL: Duration = Duration::from_millis(100);
 /// per-file parse cost linearly).
 ///
 /// `u32` (not `usize`) because the loop uses it as the face index passed
-/// to `fontcull_skrifa::FontRef::from_index(_, u32)` — matching the parser
+/// to `skrifa::FontRef::from_index(_, u32)` — matching the parser
 /// API avoids casts in the hot loop.
 const MAX_TTC_FACES: u32 = 16;
 
@@ -206,7 +206,7 @@ pub(crate) const MAX_SCAN_TOTAL_FONT_BYTES: u64 = 128 * 1024 * 1024 * 1024;
 /// sorted entry vectors. This is a separate memory budget from entry count.
 pub(crate) const MAX_SCAN_PATH_BYTES: usize = 64 * 1024 * 1024;
 
-/// Maximum codepoint count per `subset_font` call. Bounds fontcull's
+/// Maximum codepoint count per `subset_font` call. Bounds Skera's
 /// IntSet allocation against attacker-influenced IPC payloads. A
 /// realistic CJK subset is in the low tens of thousands; 200k covers
 /// every legitimate single-font usage with headroom while rejecting
@@ -495,6 +495,9 @@ pub fn cancel_font_scan(scan_id: u64) {
 
 #[cfg(test)]
 mod layout_tests;
+
+#[cfg(test)]
+mod subset_tests;
 
 #[cfg(test)]
 mod tests;

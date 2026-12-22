@@ -182,6 +182,10 @@ Large font folders and nested libraries are supported; discovery and parsing sho
 >
 > For `.ttc` / `.otc` collections, the matched face index is extracted and embedded as a single-face subset. The ASS `[Fonts]` `fontname:` line is a generated attachment label, such as `dream_han_serif_sc_w22.ttf`; it does not mean the source file had to be `.ttf`. Matching relies on the preserved internal `name` table in the subset font.
 
+嵌入时，SSA HDRify 使用 Skera 保留字体的多语言名称和可变字重对应的字符宽度，并在子集化后重建传统 Windows 符号字体的字符映射。对于带有可缩放轮廓的字体，工具会省略冗余的单色点阵数据。若字体只有这类点阵、没有可缩放轮廓，工具会跳过该字体并报告原因。
+
+Skera preserves localized font names and changes in character width across font weights. SSA HDRify rebuilds legacy Windows symbol mappings after subsetting and omits redundant monochrome bitmaps when scalable outlines are available. If a font relies entirely on those bitmaps, SSA HDRify skips the font and reports the problem.
+
 ### 样式编辑 / Style Edit
 
 1. 选择一个或多个 ASS/SSA 文件；应用会读取每个文件的 `[V4+ Styles]` 或 `[V4 Styles]` 表，并在写入前列出全部 `Style:` 行 / Select one or more ASS/SSA files; the app reads each `[V4+ Styles]` or `[V4 Styles]` table and lists every `Style:` row before writing
@@ -695,7 +699,7 @@ Before installing dependencies, run `node scripts/check-npm-install.mjs` directl
 ┌───────────────────────────────────┴──────────────────────────────────────────┐
 │  Shared Rust crates                                                          │
 │  - font-kit (system font discovery + matching)                               │
-│  - fontcull stack (subsetting + name-table reader)                           │
+│  - Skera (subsetting) and Skrifa (font metadata)                             │
 │  - chardetng + encoding_rs (encoding detection + conversion)                 │
 │  - serde / serde_json (serialization)                                        │
 │  - rusqlite (font cache + user font index)                                   │
@@ -747,6 +751,10 @@ is inspired by [Aegisub](https://github.com/Aegisub/Aegisub)'s FontCollector
 design (BSD-3-Clause). No Aegisub code was copied; the implementation is
 original TypeScript written for this project.
 
+本软件的部分功能基于 FreeType 团队的工作。Skrifa 使用了移植自 FreeType 的向量归一化算法。完整的 [FreeType 许可](src/assets/licenses/native-sources/FreeType-FTL.txt) 以及 HarfBuzz、FontTools 和 Rust Font Tools 的相关声明可在「关于」的离线许可清单中查看。
+
+This software is based in part on the work of the FreeType Team. Skrifa uses a vector normalization routine adapted from FreeType. The offline notices in **About** include the [FreeType License](src/assets/licenses/native-sources/FreeType-FTL.txt) and credits for HarfBuzz, FontTools and Rust Font Tools.
+
 ### 第三方依赖 | Third-Party Dependencies
 
 下表列出主要直接依赖和随应用分发的资产；完整的传递依赖链请分别参见 `package-lock.json` 和 `src-tauri/Cargo.lock`。
@@ -765,7 +773,7 @@ The tables below list the main direct dependencies and bundled assets. For the f
 | [ass-compiler](https://github.com/weizhenye/ass-compiler)                    | MIT                                                                                                                                                               | ASS 字幕解析（字体收集）/ ASS subtitle parsing for font collection                                             |
 | [entities](https://github.com/fb55/entities)                                 | BSD-2-Clause                                                                                                                                                      | WebVTT 文本字符引用解码（GUI 与 CLI）/ WebVTT text character-reference decoding (GUI and CLI)                  |
 | [font-kit](https://github.com/servo/font-kit)                                | MIT OR Apache-2.0                                                                                                                                                 | Windows 系统字体发现 (Rust) / Windows system font discovery                                                    |
-| [fontcull](https://github.com/bearcove/fontcull)                             | MIT / MIT OR Apache-2.0                                                                                                                                           | 字体子集化（含 fontcull-klippa、fontcull-skrifa）/ Font subsetting (includes fontcull-klippa, fontcull-skrifa) |
+| [Fontations](https://github.com/googlefonts/fontations)                      | MIT OR Apache-2.0                                                                                                                                                 | 字体子集化及字体数据读写 / Font subsetting, reading and writing with Skera, Skrifa, read-fonts and write-fonts |
 | [chardetng](https://github.com/hsivonen/chardetng)                           | MIT OR Apache-2.0                                                                                                                                                 | 编码检测 (Firefox 引擎) / Encoding detection (Firefox's engine)                                                |
 | [encoding_rs](https://github.com/hsivonen/encoding_rs)                       | (Apache-2.0 OR MIT) AND BSD-3-Clause                                                                                                                              | 编码转换 / Encoding conversion                                                                                 |
 | [rusqlite / libsqlite3-sys](https://github.com/rusqlite/rusqlite)            | [MIT](src/assets/licenses/native-notices.txt)                                                                                                                     | 字体缓存和本地字体索引的 Rust 绑定 / Rust bindings for the font cache and local font index                     |

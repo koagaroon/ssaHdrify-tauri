@@ -34,6 +34,16 @@ describe("embedded license notices", () => {
     }
   });
 
+  it("includes the font engine and its third-party credits in the offline viewer", () => {
+    const notices = LICENSE_NOTICES.find((notice) => notice.id === "frontend");
+    for (const name of ["skera", "skrifa", "read-fonts", "write-fonts"]) {
+      expect(notices?.text).toContain(`Source: https://crates.io/crates/${name}/`);
+    }
+    expect(notices?.text).toContain("HarfBuzz portions in Skera");
+    expect(notices?.text).toContain("based in part on the work of the FreeType Team");
+    expect(notices?.text).not.toContain("Source: https://crates.io/crates/fontcull");
+  });
+
   it("ships the project GPL text and source location", () => {
     const project = LICENSE_NOTICES.find((notice) => notice.id === "ssahdrify");
 

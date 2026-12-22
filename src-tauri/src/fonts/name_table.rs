@@ -727,8 +727,8 @@ pub(super) enum SkrifaNameWalkOutcome {
 }
 
 pub(super) fn decode_skrifa_name_bucket<'a, C>(
-    name_table: &fontcull_skrifa::raw::tables::name::Name<'a>,
-    records: &[&fontcull_skrifa::raw::tables::name::NameRecord],
+    name_table: &skrifa::raw::tables::name::Name<'a>,
+    records: &[&skrifa::raw::tables::name::NameRecord],
     variants: &mut HashSet<String>,
     max_variants: usize,
     track_primary: bool,
@@ -738,7 +738,7 @@ pub(super) fn decode_skrifa_name_bucket<'a, C>(
 where
     C: FnMut() -> bool,
 {
-    use fontcull_skrifa::string::LocalizedString;
+    use skrifa::string::LocalizedString;
 
     let mut best_primary_rank = -1i8;
     let mut best_primary = None;
@@ -816,14 +816,14 @@ pub(super) fn retain_preferred_name(
 /// most `MAX_NAME_DECODE_ATTEMPTS_PER_FACE` unique records in the same ID
 /// priority used by the previous implementation.
 pub(super) fn collect_skrifa_face_names<C>(
-    font_ref: &fontcull_skrifa::FontRef<'_>,
+    font_ref: &skrifa::FontRef<'_>,
     mut is_cancelled: C,
 ) -> SkrifaNameWalkOutcome
 where
     C: FnMut() -> bool,
 {
-    use fontcull_skrifa::raw::TableProvider;
-    use fontcull_skrifa::string::StringId;
+    use skrifa::raw::TableProvider;
+    use skrifa::string::StringId;
 
     if is_cancelled() {
         return SkrifaNameWalkOutcome::Cancelled;
@@ -833,7 +833,7 @@ where
         Err(_) => return SkrifaNameWalkOutcome::Completed(Default::default()),
     };
 
-    let mut buckets: [Vec<&fontcull_skrifa::raw::tables::name::NameRecord>; 4] =
+    let mut buckets: [Vec<&skrifa::raw::tables::name::NameRecord>; 4] =
         std::array::from_fn(|_| Vec::with_capacity(MAX_NAME_DECODE_ATTEMPTS_PER_FACE));
     let mut seen_records = HashSet::new();
     for record in name_table.name_record() {
@@ -1026,7 +1026,7 @@ pub(super) fn try_parse_local_font_file(
     canonical: &Path,
     scan_id: u64,
 ) -> Result<Vec<LocalFontEntry>, FontFileSkipReason> {
-    use fontcull_skrifa::{FontRef, MetadataProvider};
+    use skrifa::{FontRef, MetadataProvider};
 
     // Extension check is intentionally case-insensitive (.TTF vs .ttf are the
     // same file format). The ASCII-lowercase conversion is correct here — all
@@ -1065,7 +1065,7 @@ pub(super) fn try_parse_local_font_file(
 
     let canonical_string = normalize_canonical_path(&canonical.to_string_lossy());
 
-    // Read the file once and parse it with fontcull/skrifa only. Avoid
+    // Read the file once and parse it with Skrifa only. Avoid
     // font-kit here: on Windows its in-memory loader routes through
     // DirectWrite and can retain/copy whole font blobs across huge scans.
     //
@@ -1144,8 +1144,7 @@ pub(super) fn try_parse_local_font_file(
 
         // catch_unwind around the per-face
         // skrifa name-table walk + entry construction. Mirrors the
-        // existing wrap around fontcull::subset_font_data_unicode
-        // below: skrifa is in active development and crafted TTC /
+        // panic boundary around subsetting: skrifa is in active development and crafted TTC /
         // OTC inputs can trigger panics on bad face counts, malformed
         // CFF, or out-of-range name-table records from attacker-influenced
         // content sources. Without catch_unwind
@@ -1161,7 +1160,7 @@ pub(super) fn try_parse_local_font_file(
         let face_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let attrs = font_ref.attributes();
             let bold = attrs.weight.value() >= 600.0;
-            let italic = !matches!(attrs.style, fontcull_skrifa::attribute::Style::Normal);
+            let italic = !matches!(attrs.style, skrifa::attribute::Style::Normal);
             let CollectedSkrifaFaceNames {
                 mut family_variants,
                 face_name_variants,

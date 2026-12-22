@@ -2,17 +2,6 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "packages": {
-    "alloc-stdlib@0.2.4": {
-      "license": "BSD-3-Clause",
-      "revision": "ae42d22078b98549e987d2f03d12df7b984fde47",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/alloc-stdlib-0.2.4-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/ae42d22078b98549e987d2f03d12df7b984fde47/LICENSE",
-          "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
-        }
-      ]
-    },
     "alloc-stdlib@0.3.0": {
       "license": "BSD-3-Clause",
       "revision": "0a81fd6928ea3b33c8cd484aa4575d50ffb98012",
@@ -76,17 +65,6 @@
           "path": "src/assets/licenses/native-sources/deno_v8-0.6.0-LICENSE.md.txt",
           "url": "https://raw.githubusercontent.com/denoland/deno/093d4e3accc89ed4d0125c724f3c41173db0feaf/LICENSE.md",
           "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
-        }
-      ]
-    },
-    "fontcull@2.0.1": {
-      "license": "MIT",
-      "revision": "dee69648ddf502f74bcbe866e9411c49374f0049",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/fontcull-2.0.1-LICENSE.txt",
-          "url": "https://raw.githubusercontent.com/bearcove/fontcull/dee69648ddf502f74bcbe866e9411c49374f0049/LICENSE",
-          "sha256": "133cdd0113fb6ac161e8257bd1d1a1fbe41cf3e17692fc69eb69b80fa10b9f7f"
         }
       ]
     },
@@ -247,28 +225,6 @@
         }
       ],
       "note": "The published crate declares this license but omits its full text. The standard MIT text below is a template, not a recovered author notice; its placeholders do not assert a copyright year or owner. The exact crates.io package is the source authority. Any source copyright headers are reproduced separately. The recorded Git revision could not be retrieved from upstream; the published crate preserves the Pathfinder developer copyright statements included below."
-    },
-    "fontcull-klippa@0.1.2": {
-      "license": "MIT OR Apache-2.0",
-      "revision": "d23ca36033096effc3f9bd240ce0162121f5c8e8",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/fontcull-klippa-0.1.2-fork-MIT.txt",
-          "url": "https://raw.githubusercontent.com/bearcove/fontcull/d23ca36033096effc3f9bd240ce0162121f5c8e8/LICENSE",
-          "sha256": "133cdd0113fb6ac161e8257bd1d1a1fbe41cf3e17692fc69eb69b80fa10b9f7f"
-        },
-        {
-          "path": "src/assets/licenses/native-sources/fontcull-klippa-0.1.2-Fontations-MIT.txt",
-          "url": "https://raw.githubusercontent.com/bearcove/fontcull/d23ca36033096effc3f9bd240ce0162121f5c8e8/vendored/fontcull-font-types/LICENSE-MIT",
-          "sha256": "8a62fa27ffdccc3df19dce90f8bb3d572e27aecffc1a383d0c2601834dcec434"
-        },
-        {
-          "path": "src/assets/licenses/native-sources/fontcull-klippa-0.1.2-Fontations-APACHE.txt",
-          "url": "https://raw.githubusercontent.com/bearcove/fontcull/d23ca36033096effc3f9bd240ce0162121f5c8e8/vendored/fontcull-font-types/LICENSE-APACHE",
-          "sha256": "a14f7d685a79c0f4fb64aee305527a6d5fa55f2401f4e6d688d7b1301868e6c0"
-        }
-      ],
-      "note": "The fork root supplies its MIT notice. The original Fontations MIT and Apache texts are preserved from a sibling in the same source revision because the published Klippa package and its ancestors omit them. Additional HarfBuzz port notices follow separately."
     }
   },
   "supplements": [
@@ -337,8 +293,13 @@
       "note": "The Node notice covers 00_primordials.js and 00_infra.js; the Gotham notice covers gotham_state.rs. Comment delimiters were removed from the Node license excerpt without changing its text."
     },
     {
-      "name": "HarfBuzz portions ported into fontcull-klippa",
+      "name": "HarfBuzz portions in Skera",
       "files": [
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-COPYING.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/e1f2565db09823794e3d8ed404c47dae0f0cd3c9/COPYING",
+          "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64"
+        },
         {
           "path": "src/assets/licenses/native-sources/HarfBuzz-port-0b2b7fee4060.txt",
           "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/63d09dbefcf7ad9f794ca96445d37b6d8c3c9124/src/hb-ot-var-gvar-table.hh",
@@ -386,7 +347,7 @@
         },
         {
           "path": "src/assets/licenses/native-sources/HarfBuzz-port-43a742c46b10.txt",
-          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/a070f9ebbe88dc71b248af9731dd49ec93f4e6e6/src/OT/name/name.hh",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/d659591a6d7709f65bdfd0f002397c6056ef4bf6/src/OT/name/name.hh",
           "sha256": "43a742c46b103b806372e3788a1e1a807384960c4ede2c9eeea680cc4ad50ded"
         },
         {
@@ -411,8 +372,13 @@
         },
         {
           "path": "src/assets/licenses/native-sources/HarfBuzz-port-676bd922fa06.txt",
-          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/021b44388667903d7bc9c92c924ad079f13b90ce/src/hb-subset-input.cc",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/689383d05b2609a67efa307a9860b85cf40bf8c3/src/hb-subset-input.cc",
           "sha256": "676bd922fa06bb2fb7552f1c36e82a2381838033e1ae2740a1d52b01ca1eaf5b"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-6a04255a540a.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/d89fa94461c7ed9c53d8cbe888fd02c527aa546c/src/hb-subset-plan-layout.cc",
+          "sha256": "6a04255a540ae6d47258d8b07a03368e5ce3851c86e9a0ab6c52d5cccc9dcd20"
         },
         {
           "path": "src/assets/licenses/native-sources/HarfBuzz-port-76677ddff5db.txt",
@@ -458,10 +424,129 @@
           "path": "src/assets/licenses/native-sources/HarfBuzz-port-f5b6d26d3056.txt",
           "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/07ee609f5abe59b591e4a6cf99db890be556501b/src/graph/serialize.hh",
           "sha256": "f5b6d26d30566a367064fe12c3a430a873691dcf84cf3d8f329e3b70780bf9bb"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-fea1874da6de.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/e1f2565db09823794e3d8ed404c47dae0f0cd3c9/src/graph/ligature-graph.hh",
+          "sha256": "fea1874da6de965392a034e2603ebb121c84e1d689d64e9c00d06ec17ec38e87"
         }
       ],
-      "package": "fontcull-klippa@0.1.2",
-      "note": "Complete distinct copyright/permission headers from the immutable HarfBuzz references in the locked Klippa production source; test fonts are not part of this component."
+      "package": "skera@0.10.0",
+      "note": "HarfBuzz license and distinct source notices for the subsetting algorithms, including earlier ported metrics code."
+    },
+    {
+      "name": "HarfBuzz portions in the Fontations reader and Skrifa",
+      "files": [
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-1bc4f819e09e.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/9f2f03173b7fee860cc00d999857d09fa4a362e2/src/hb-limits.hh",
+          "sha256": "1bc4f819e09e76d3bb9bb2e19918e8da188f8c7ad9551f16ca443d6ad010610c"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-e76cee258e5a.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/a2ea5d28cb5387f4de2049802474b817be15ad5b/src/hb-decycler.hh",
+          "sha256": "e76cee258e5ad9582fb46eaf16569d6d58ce0b9936cf8152791524cff1872903"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-4a690e6d50c6.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/a69b43c1fd86f43d66f6d84e087d79a5b1e0cf04/src/hb-bit-set.hh",
+          "sha256": "4a690e6d50c69a1b8241eb96de46348aec7b156b34551c6a15cd31e49655f520"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-0c4e5a5d0647.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/aba63bb5f8cb6cfc77ee8cfc2700b3ed9c0838ef/src/hb-null.hh",
+          "sha256": "0c4e5a5d06477f1a246a251ebced7dd797dd178d9a15d602b7aa028127e4cb75"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-b0967eb6ce48.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/92e67ef19f2d595b0fe81f05a80783a321bb918f/src/hb-ot-layout.cc",
+          "sha256": "b0967eb6ce482f22e5eae2f1ea5ef790107c90edf7c9d1f7ad7d943308463671"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-08a8936aec7d.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/63d09dbefcf7ad9f794ca96445d37b6d8c3c9124/src/hb-ot-tag.cc",
+          "sha256": "08a8936aec7db0c7a118129f1b1ad27cf11b002c738f4ea6ec7e6c717753ff39"
+        },
+        {
+          "path": "src/assets/licenses/native-sources/HarfBuzz-port-d2ced119ddf2.txt",
+          "url": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/92e67ef19f2d595b0fe81f05a80783a321bb918f/src/hb-ot-math.h",
+          "sha256": "d2ced119ddf26b497df93bbb1414e809961a47a884f65de2412f4487934cb96f"
+        }
+      ],
+      "package": "read-fonts@0.47.0",
+      "note": "Additional source notices for character mapping, font layout and data structures."
+    },
+    {
+      "name": "FreeType calculations in Skrifa",
+      "files": [
+        {
+          "path": "src/assets/licenses/native-sources/FreeType-FTL.txt",
+          "url": "https://raw.githubusercontent.com/freetype/freetype/57617782464411201ce7bbc93b086c1b4d7d84a5/docs/FTL.TXT",
+          "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1"
+        }
+      ],
+      "package": "skrifa@0.50.0",
+      "note": "This software is based in part on the work of the FreeType Team. Skrifa includes a Rust port of vector normalization from ftcalc.c. Copyright © 1996–2023 David Turner, Robert Wilhelm, and Werner Lemberg."
+    },
+    {
+      "name": "FontTools portions in Fontations",
+      "files": [
+        {
+          "path": "src/assets/licenses/native-sources/FontTools-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/fonttools/fonttools/6a13bdc2e668334b04466b288d31179df1cff7be/LICENSE",
+          "sha256": "6787208f83f659ccbc2223b2fde952ffa6f7e8aca62f1a8a2bf5bc51bb1b2383"
+        }
+      ],
+      "package": "write-fonts@0.56.0",
+      "note": "Font variations, interpolation and subsetting algorithms adapted from FontTools."
+    },
+    {
+      "name": "Rust Font Tools portions in write-fonts",
+      "files": [
+        {
+          "path": "src/assets/licenses/native-sources/Rust-Font-Tools-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/simoncozens/rust-font-tools/105436d3a617ddbebd25f790b041ff506bd90d44/LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ],
+      "package": "write-fonts@0.56.0",
+      "note": "Rounding and glyph encoding code adapted from Rust Font Tools."
+    },
+    {
+      "name": "arrayvec source copyright statements",
+      "files": [
+        {
+          "path": "src/assets/licenses/native-sources/arrayvec-0.7.9-source-copyright.txt",
+          "url": "https://crates.io/crates/arrayvec/0.7.9",
+          "sha256": "48d25dc32b34407567a6a7f2f8a824e9b3a0e5c37bb5de7c4ed3a6c22ab8d038"
+        }
+      ],
+      "package": "arrayvec@0.7.9",
+      "note": "Copyright statements preserved from the published crate source headers, alongside its full license texts."
+    },
+    {
+      "name": "kurbo source copyright statements",
+      "files": [
+        {
+          "path": "src/assets/licenses/native-sources/kurbo-0.13.2-source-copyright.txt",
+          "url": "https://crates.io/crates/kurbo/0.13.2",
+          "sha256": "a026c690e2d2ceff6bdc588d26dbcc6de9aff7cc598afe6c9b2ae8ea48e00757"
+        }
+      ],
+      "package": "kurbo@0.13.2",
+      "note": "Copyright statements preserved from the published crate source headers, alongside its full license texts."
+    },
+    {
+      "name": "polycool source copyright statements",
+      "files": [
+        {
+          "path": "src/assets/licenses/native-sources/polycool-0.4.0-source-copyright.txt",
+          "url": "https://crates.io/crates/polycool/0.4.0",
+          "sha256": "6fd70690e8d0d1aadd57a8274242ddf6f5294fd90d347bcef7bec679efdf3a91"
+        }
+      ],
+      "package": "polycool@0.4.0",
+      "note": "Copyright statements preserved from the published crate source headers, alongside its full license texts."
     },
     {
       "name": "V8 engine and bundled third-party code",

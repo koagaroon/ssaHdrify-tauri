@@ -1,7 +1,7 @@
 use super::subset_with_index;
-use fontcull_read_fonts::{FontRef, TableProvider};
-use fontcull_skrifa::MetadataProvider;
-use fontcull_write_fonts::{
+use read_fonts::{FontRef, TableProvider};
+use skrifa::MetadataProvider;
+use write_fonts::{
     from_obj::ToOwnedTable,
     tables::{
         cmap::Cmap,
@@ -9,7 +9,7 @@ use fontcull_write_fonts::{
             Gpos, PairPos, PairPosFormat1, PairSet, PairValueRecord, PositionLookup, ValueRecord,
         },
         gsub::{
-            Gsub, Ligature, LigatureSet, LigatureSubstFormat1, SingleSubst, SingleSubstFormat2,
+            Gsub, Ligature, LigatureSet, LigatureSubst, SingleSubst, SingleSubstFormat2,
             SubstitutionLookup, SubstitutionSequenceContext,
         },
         head::Head,
@@ -25,7 +25,7 @@ use fontcull_write_fonts::{
 };
 
 const CODEPOINTS: &[u32] = &[0x66, 0x69, 0x3001, 0x41];
-const GLYPH_COUNT: u16 = 11;
+pub(super) const GLYPH_COUNT: u16 = 11;
 
 fn coverage(glyph: u16) -> CoverageTable {
     CoverageTable::Format1(CoverageFormat1::new(vec![GlyphId16::new(glyph)]))
@@ -67,7 +67,7 @@ fn substitution_table() -> Gsub {
     .collect();
     let ligature = SubstitutionLookup::Ligature(Lookup::new(
         LookupFlag::empty(),
-        vec![LigatureSubstFormat1::new(
+        vec![LigatureSubst::format_1(
             coverage(1),
             vec![LigatureSet::new(vec![Ligature::new(
                 GlyphId16::new(3),
@@ -122,7 +122,7 @@ fn positioning_table() -> Gpos {
 
 // Generated original fixture: four encoded glyphs, five layout-only glyphs,
 // one unused glyph and .notdef. Every glyph has a distinct triangle and advance.
-fn synthetic_font(with_layout: bool) -> Vec<u8> {
+pub(super) fn synthetic_font(with_layout: bool) -> Vec<u8> {
     let mut builder = FontBuilder::new();
     builder
         .add_table(&Head {
@@ -187,11 +187,13 @@ fn synthetic_font(with_layout: bool) -> Vec<u8> {
 fn feature_lookup<'a>(gsub: &'a Gsub, tag: &[u8; 4]) -> &'a SubstitutionLookup {
     let feature = gsub
         .feature_list
+        .as_ref()
+        .unwrap()
         .feature_records
         .iter()
         .find(|record| record.feature_tag == Tag::new(tag))
         .expect("requested layout feature must survive");
-    &gsub.lookup_list.lookups[feature.feature.lookup_list_indices[0] as usize]
+    &gsub.lookup_list.as_ref().unwrap().lookups[feature.feature.lookup_list_indices[0] as usize]
 }
 
 fn substitute_single(lookup: &SubstitutionLookup, glyph: u16) -> u16 {
@@ -203,17 +205,18 @@ fn substitute_single(lookup: &SubstitutionLookup, glyph: u16) -> u16 {
             assert!(table
                 .coverage
                 .iter()
-                .any(|covered| covered.to_u16() == glyph));
+                .any(|covered| covered == GlyphId::new(u32::from(glyph))));
             glyph.wrapping_add_signed(table.delta_glyph_id)
         }
         SingleSubst::Format2(table) => {
             let index = table
                 .coverage
                 .iter()
-                .position(|covered| covered.to_u16() == glyph)
+                .position(|covered| covered == GlyphId::new(u32::from(glyph)))
                 .expect("input glyph must remain covered");
             table.substitute_glyph_ids[index].to_u16()
         }
+        _ => panic!("expected a 16-bit single substitution"),
     }
 }
 
@@ -230,22 +233,25 @@ fn subset_preserves_required_ligature_contextual_and_vertical_glyph_closure() {
         );
     }
 
-    let language = gsub.script_list.script_records[0]
+    let language = gsub.script_list.as_ref().unwrap().script_records[0]
         .script
         .default_lang_sys
         .as_ref()
         .unwrap();
-    let required = &gsub.feature_list.feature_records[language.required_feature_index as usize];
+    let required = &gsub.feature_list.as_ref().unwrap().feature_records
+        [language.required_feature_index as usize];
     assert_eq!(required.feature_tag, Tag::new(b"cust"));
     assert_eq!(substitute_single(feature_lookup(&gsub, b"cust"), 7), 8);
 
     let SubstitutionLookup::Ligature(lookup) = feature_lookup(&gsub, b"liga") else {
         panic!("ligature lookup must survive");
     };
-    let table = &lookup.subtables[0];
+    let LigatureSubst::Format1(table) = &*lookup.subtables[0] else {
+        panic!("expected a 16-bit ligature");
+    };
     assert_eq!(
         table.coverage.iter().collect::<Vec<_>>(),
-        vec![GlyphId16::new(1)]
+        vec![GlyphId::new(1)]
     );
     let ligature = &table.ligature_sets[0].ligatures[0];
     assert_eq!(ligature.component_glyph_ids, vec![GlyphId16::new(2)]);
@@ -262,17 +268,17 @@ fn subset_preserves_required_ligature_contextual_and_vertical_glyph_closure() {
     };
     assert_eq!(
         context.coverages[0].iter().collect::<Vec<_>>(),
-        vec![GlyphId16::new(1)]
+        vec![GlyphId::new(1)]
     );
     assert_eq!(
         context.coverages[1].iter().collect::<Vec<_>>(),
-        vec![GlyphId16::new(2)]
+        vec![GlyphId::new(2)]
     );
     let record = &context.seq_lookup_records[0];
     assert_eq!(record.sequence_index, 0);
     assert_eq!(
         substitute_single(
-            &gsub.lookup_list.lookups[record.lookup_list_index as usize],
+            &gsub.lookup_list.as_ref().unwrap().lookups[record.lookup_list_index as usize],
             1
         ),
         9
@@ -288,10 +294,10 @@ fn subset_preserves_gpos_pair_adjustment_on_the_normal_attempt() {
         .expect("valid GPOS must not be dropped")
         .to_owned_table();
     assert_eq!(
-        gpos.feature_list.feature_records[0].feature_tag,
+        gpos.feature_list.as_ref().unwrap().feature_records[0].feature_tag,
         Tag::new(b"kern")
     );
-    let PositionLookup::Pair(lookup) = &*gpos.lookup_list.lookups[0] else {
+    let PositionLookup::Pair(lookup) = &*gpos.lookup_list.as_ref().unwrap().lookups[0] else {
         panic!("pair positioning must survive");
     };
     let PairPos::Format1(table) = &*lookup.subtables[0] else {
@@ -299,7 +305,7 @@ fn subset_preserves_gpos_pair_adjustment_on_the_normal_attempt() {
     };
     assert_eq!(
         table.coverage.iter().collect::<Vec<_>>(),
-        vec![GlyphId16::new(1)]
+        vec![GlyphId::new(1)]
     );
     let pair = &table.pair_sets[0].pair_value_records[0];
     assert_eq!(pair.second_glyph, GlyphId16::new(2));
