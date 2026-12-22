@@ -39,6 +39,7 @@ pub(super) static ALLOWED_FONT_PATHS: FontRegistrations = Lazy::new(|| Mutex::ne
 ///    dir defense for system fonts (bad) or break cache lookups (worse).
 /// 2. System matches come from DirectWrite. Cache matches come from
 ///    the validated user-selected font sources in the local database.
+///
 /// See `register_cache_provenance` for the entry point.
 pub(super) static ALLOWED_CACHE_FONT_PATHS: FontRegistrations =
     Lazy::new(|| Mutex::new(HashMap::new()));

@@ -18,7 +18,7 @@ import {
   DEFAULT_STYLE,
 } from "./srt-converter";
 import { parseSubtitle } from "../../lib/subtitle-parser";
-import { collectFontsWithParser } from "../font-embed/font-collector";
+import { collectFonts, collectFontsWithParser } from "../font-embed/font-collector";
 import { shiftSubtitles } from "../timing-shift/timing-engine";
 import { processAssContent } from "./ass-processor";
 
@@ -628,7 +628,8 @@ describe("literal ASS text semantics", () => {
       overrides: ["\\b1", "\\b0"],
     });
     expect(parseSubtitle(shifted.content).captions[0]).toMatchObject({ start: 2000, end: 3000 });
-    const usage = collectFontsWithParser(shifted.content, parseAss);
+    const usage = collectFonts(shifted.content);
+    expect(collectFontsWithParser(shifted.content, parseAss)).toEqual(usage);
     expect(usage.map((font) => font.key)).toEqual([
       { family: "Arial", weight: 400, italic: false },
       { family: "Arial", weight: 700, italic: false },

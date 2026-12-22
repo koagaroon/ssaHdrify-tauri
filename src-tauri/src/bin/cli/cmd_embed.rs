@@ -497,7 +497,7 @@ pub(super) fn process_embed_file(
 
     // Cheap-first ordering (mirrors process_hdr_file). Resolve output
     // path BEFORE reading content or running plan_font_embed (which
-    // parses the entire ASS via ass-compiler — non-trivial cost on
+    // parses the entire ASS with the shared font collector — non-trivial cost on
     // large files). Saves the read + parse + V8 round-trip on dedup,
     // exists-skip, and dry-run paths. Both resolve_embed_output_path
     // and plan_font_embed route through the same JS resolveOutputPath

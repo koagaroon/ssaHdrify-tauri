@@ -2,7 +2,7 @@
  * Font collector — analyze ASS files to determine which fonts and glyphs are used.
  *
  * Algorithm (based on Aegisub's FontCollector):
- * 1. Parse ASS with ass-compiler → styles[] and dialogues[]
+ * 1. Read styles and dialogue text with the shared ASS reader
  * 2. Build a style→font map from [V4+ Styles]
  * 3. Walk each dialogue line's override tags (\fn, \b, \i)
  * 4. Track which characters are used with each font variant
