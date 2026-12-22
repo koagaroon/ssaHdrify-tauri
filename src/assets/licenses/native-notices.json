@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "src-tauri/Cargo.lock": "349c8d0c2ef9d1235f9f7e5b5860e30325676349f9a00de91d10bc6492fb3a11",
-    "src-tauri/Cargo.toml": "11072903c9ae3020a99c22e16c5c17685d77803ef5fe837dc4653c8adc36b0b8",
+    "src-tauri/Cargo.lock": "def2d9209c52f9e70082d6272a812f5cf0a2ce2cab9f843fbbb11dca0ae1c1e4",
+    "src-tauri/Cargo.toml": "2d56b3b08c432d48e463ced9a6a4eb5f53dc900c1fb7ab7366ad80678eab3613",
     "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
     "src-tauri/sqlite-bundle.json": "209223f1aa35c26616f2876fc9e8e1d7a9df6188c2714a07e781273115e50655",
     "scripts/native-notice-sources.json": "d58e0787ce256c023df65a12007853046b4e170ad679a24a10a66792161d9ce3",
@@ -12,7 +12,7 @@
     "src-tauri/.cargo/config": null,
     "src-tauri/.cargo/config.toml": null
   },
-  "sha256": "5fee291302340921d7a99d170d70a807834786cb7816e10e4adedf223ec7c5c0",
+  "sha256": "9c354b6fdcca1bf9795e08b3b0f71c1c1b5ea114cc4b2326e365837dd17ce631",
   "packages": [
     {
       "name": "adler2",
@@ -3489,9 +3489,9 @@
     },
     {
       "name": "libc",
-      "version": "0.2.189",
+      "version": "0.2.192",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/libc/0.2.189",
+      "source": "https://crates.io/crates/libc/0.2.192",
       "features": [
         "default",
         "extra_traits",
@@ -3753,9 +3753,9 @@
     },
     {
       "name": "mio",
-      "version": "1.2.2",
+      "version": "1.2.6",
       "license": "MIT",
-      "source": "https://crates.io/crates/mio/1.2.2",
+      "source": "https://crates.io/crates/mio/1.2.6",
       "features": [
         "net",
         "os-ext",
@@ -6331,9 +6331,9 @@
     },
     {
       "name": "tokio",
-      "version": "1.54.2",
+      "version": "1.55.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/tokio/1.54.2",
+      "source": "https://crates.io/crates/tokio/1.55.0",
       "features": [
         "bytes",
         "default",
@@ -6345,7 +6345,6 @@
         "macros",
         "mio",
         "net",
-        "parking_lot",
         "process",
         "rt",
         "rt-multi-thread",
@@ -6354,8 +6353,7 @@
         "socket2",
         "sync",
         "time",
-        "tokio-macros",
-        "windows-sys"
+        "tokio-macros"
       ],
       "files": [
         {
@@ -7338,6 +7336,25 @@
       "version": "0.59.3",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/crates/windows-interface/0.59.3",
+      "features": [],
+      "files": [
+        {
+          "name": "license-apache-2.0",
+          "source": "crate",
+          "sha256": "c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b"
+        },
+        {
+          "name": "license-mit",
+          "source": "crate",
+          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+        }
+      ]
+    },
+    {
+      "name": "windows-link",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/windows-link/0.101.0",
       "features": [],
       "files": [
         {

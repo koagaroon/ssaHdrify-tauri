@@ -43,7 +43,7 @@
     "entities": "9.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "react-window": "^2.5.6"
+    "react-window": "^2.5.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -57,16 +57,16 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
-    "globals": "^17.15.0",
-    "js-base64": "^3.9.10",
+    "globals": "^17.15.1",
+    "js-base64": "^3.9.11",
     "prettier": "^3.10.3",
     "stylelint": "^18.2.0",
     "stylelint-config-standard": "^41.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "typescript7": "npm:typescript@~7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.0.4"
   }
 }
