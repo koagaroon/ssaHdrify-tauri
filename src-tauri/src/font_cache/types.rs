@@ -16,7 +16,7 @@ pub struct FontMetadata {
     pub file_mtime: i64,
     /// 0 for non-TTC; >=0 for TrueType Collection (face index inside).
     pub face_index: i32,
-    /// Each (family_name, bold, italic) tuple this face advertises.
+    /// Each (family_name, weight, italic) tuple this face advertises.
     /// CJK fonts typically produce multiple entries (Latin + Simplified
     /// Chinese + Traditional + Japanese, etc.) — embed-time lookup must
     /// hit whichever locale's name the subtitle author wrote.
@@ -28,12 +28,12 @@ pub struct FontMetadata {
     pub face_name_aliases: Vec<String>,
 }
 
-/// One (family_name, bold, italic) tuple advertised by a font face.
+/// One (family_name, weight, italic) tuple advertised by a font face.
 /// Stored 1:N relative to a `FontMetadata` (one face → multiple keys).
 #[derive(Debug, Clone)]
 pub struct FamilyKey {
     pub family_name: String,
-    pub bold: bool,
+    pub weight: u16,
     pub italic: bool,
 }
 
@@ -206,6 +206,7 @@ impl DriftReport {
 pub struct FontLookupResult {
     pub(crate) font_path: String,
     pub(crate) face_index: i32,
+    pub(crate) stamp: crate::fonts::FontStamp,
 }
 
 impl FontLookupResult {

@@ -483,14 +483,20 @@ fn schema_version_mismatch_detected_on_old_cache() {
 }
 
 #[test]
-fn version_six_cache_requires_explicit_recovery_in_both_open_modes() {
+fn older_caches_require_explicit_recovery_in_both_open_modes() {
+    for version in [6, 7] {
+        check_old_cache(version);
+    }
+}
+
+fn check_old_cache(previous: i32) {
     let (_guard, path) = temp_cache_path();
     FontCache::open_or_create(&path).expect("create cache");
     {
         let conn = Connection::open(&path).unwrap();
         conn.execute(
-            "UPDATE cache_meta SET value = '6' WHERE key = 'schema_version'",
-            [],
+            "UPDATE cache_meta SET value = ?1 WHERE key = 'schema_version'",
+            [previous.to_string()],
         )
         .unwrap();
         conn.execute(
@@ -506,10 +512,10 @@ fn version_six_cache_requires_explicit_recovery_in_both_open_modes() {
     ] {
         match result {
             Err(CacheError::SchemaVersionMismatch { found, expected }) => {
-                assert_eq!(found, 6);
-                assert_eq!(expected, 7);
+                assert_eq!(found, previous);
+                assert_eq!(expected, SCHEMA_VERSION);
             }
-            other => panic!("old incomplete scans require explicit rebuild: {other:?}"),
+            other => panic!("old indexes require explicit rebuild: {other:?}"),
         }
     }
 
@@ -528,7 +534,11 @@ fn version_six_cache_requires_explicit_recovery_in_both_open_modes() {
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(version, "6", "opening must not silently migrate the cache");
+    assert_eq!(
+        version,
+        previous.to_string(),
+        "opening must not silently migrate the cache"
+    );
     assert_eq!(old_data, "old-data", "opening must not silently clear rows");
 }
 
@@ -606,7 +616,7 @@ fn synthetic_font(file_path: &str, family: &str) -> FontMetadata {
         face_index: 0,
         family_keys: vec![FamilyKey {
             family_name: family.to_string(),
-            bold: false,
+            weight: 400,
             italic: false,
         }],
         face_name_aliases: Vec::new(),
@@ -616,7 +626,7 @@ fn synthetic_font(file_path: &str, family: &str) -> FontMetadata {
 fn family_key(family_name: &str, bold: bool, italic: bool) -> FamilyKey {
     FamilyKey {
         family_name: family_name.to_string(),
-        bold,
+        weight: if bold { 700 } else { 400 },
         italic,
     }
 }
@@ -721,8 +731,8 @@ fn insert_raw_lookup_fixture(
         .execute(
             "INSERT INTO cached_family_keys(\
                 source_root, scope, font_path, face_index, family_name, \
-                family_name_key, key_kind, bold, italic\
-             ) VALUES(?1, 0, ?2, 0, ?3, ?4, ?5, 0, 0)",
+                family_name_key, key_kind, weight, italic\
+             ) VALUES(?1, 0, ?2, 0, ?3, ?4, ?5, 400, 0)",
             params![
                 source_root,
                 font_path,
@@ -833,17 +843,17 @@ fn replace_folder_with_multiple_family_keys_per_font() {
         family_keys: vec![
             FamilyKey {
                 family_name: "Source Han Sans CN".to_string(),
-                bold: false,
+                weight: 400,
                 italic: false,
             },
             FamilyKey {
                 family_name: "思源黑体 CN".to_string(),
-                bold: false,
+                weight: 400,
                 italic: false,
             },
             FamilyKey {
                 family_name: "Noto Sans CJK SC".to_string(),
-                bold: false,
+                weight: 400,
                 italic: false,
             },
         ],
@@ -864,7 +874,7 @@ fn replace_folder_with_multiple_family_keys_per_font() {
 /// raw family names that NFC-normalize + lowercase to the same
 /// `family_name_key` (e.g. the NFC and NFD forms of `Café`, or
 /// two case variants of an English name) don't violate the PK
-/// `(family_name_key, key_kind, bold, italic, font_path, face_index)`.
+/// `(family_name_key, key_kind, weight, italic, font_path, face_index)`.
 /// Without OR IGNORE this would throw, aborting the whole
 /// `replace_folder` transaction.
 #[test]
@@ -879,22 +889,22 @@ fn replace_folder_dedupes_normalize_equal_family_keys() {
         family_keys: vec![
             FamilyKey {
                 family_name: "Café".to_string(), // NFC: U+00E9
-                bold: false,
+                weight: 400,
                 italic: false,
             },
             FamilyKey {
                 family_name: "Cafe\u{0301}".to_string(), // NFD: e + U+0301
-                bold: false,
+                weight: 400,
                 italic: false,
             },
             FamilyKey {
                 family_name: "CAFÉ".to_string(), // case variant
-                bold: false,
+                weight: 400,
                 italic: false,
             },
             FamilyKey {
                 family_name: "Other Font".to_string(), // distinct
-                bold: false,
+                weight: 400,
                 italic: false,
             },
         ],
@@ -1221,7 +1231,7 @@ fn lookup_family_returns_match() {
         )
         .unwrap();
     let result = cache
-        .lookup_family("Arial", false, false)
+        .lookup_family("Arial", 400, false)
         .expect("lookup")
         .expect("hit expected");
     assert_eq!(result.font_path, arial.file_path);
@@ -1244,7 +1254,7 @@ fn lookup_family_returns_none_for_missing_family() {
         .replace_folder(&real_folder_path(&font_dir), 100, &[arial])
         .unwrap();
     let result = cache
-        .lookup_family("Helvetica", false, false)
+        .lookup_family("Helvetica", 400, false)
         .expect("lookup ok");
     assert!(result.is_none(), "expected None, got {result:?}");
 }
@@ -1262,7 +1272,7 @@ fn lookup_family_ignores_orphan_family_key_rows() {
         .execute(
             "INSERT INTO cached_family_keys(\
                 source_root, scope, font_path, face_index, family_name, \
-                family_name_key, key_kind, bold, italic\
+                family_name_key, key_kind, weight, italic\
              ) VALUES('/orphan', 0, ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 "/orphan/arial.ttf",
@@ -1280,9 +1290,7 @@ fn lookup_family_ignores_orphan_family_key_rows() {
         .pragma_update(None, "foreign_keys", "ON")
         .unwrap();
 
-    let result = cache
-        .lookup_family("Arial", false, false)
-        .expect("lookup ok");
+    let result = cache.lookup_family("Arial", 400, false).expect("lookup ok");
     assert!(
         result.is_none(),
         "orphan family key row must not bypass cached_fonts/cached_folders anchoring"
@@ -1303,7 +1311,7 @@ fn lookup_family_rejects_network_namespace_font_path_rows() {
         "Arial",
     );
 
-    let err = cache.lookup_family("Arial", false, false).unwrap_err();
+    let err = cache.lookup_family("Arial", 400, false).unwrap_err();
     assert!(
         err.to_string().contains("reserved device namespace"),
         "expected cached font namespace rejection, got: {err}"
@@ -1325,7 +1333,7 @@ fn lookup_family_rejects_network_namespace_folder_path_rows() {
         "Arial",
     );
 
-    let err = cache.lookup_family("Arial", false, false).unwrap_err();
+    let err = cache.lookup_family("Arial", 400, false).unwrap_err();
     assert!(
         err.to_string().contains("reserved device namespace"),
         "expected cached folder namespace rejection, got: {err}"
@@ -1357,9 +1365,7 @@ fn lookup_family_rejects_font_path_outside_cached_folder() {
         "Private Sans",
     );
 
-    let err = cache
-        .lookup_family("Private Sans", false, false)
-        .unwrap_err();
+    let err = cache.lookup_family("Private Sans", 400, false).unwrap_err();
     assert!(
         err.to_string()
             .contains("cached_fonts.font_path is outside cached_sources.source_root"),
@@ -1389,7 +1395,7 @@ fn lookup_family_rejects_stale_cached_font_metadata() {
 
     fs::write(Path::new(&font.file_path), b"changed font fixture bytes").expect("mutate font file");
 
-    let err = cache.lookup_family("Arial", false, false).unwrap_err();
+    let err = cache.lookup_family("Arial", 400, false).unwrap_err();
     assert!(
         err.to_string()
             .contains("cached_fonts metadata no longer matches the live font file"),
@@ -1434,7 +1440,7 @@ fn lookup_family_skips_stale_newest_candidate_and_returns_valid_older_source() {
     fs::remove_file(&newer.file_path).expect("make highest-priority cache row stale");
 
     let result = cache
-        .lookup_family("Fallback Sans", false, false)
+        .lookup_family("Fallback Sans", 400, false)
         .expect("a valid lower-ranked cache candidate should recover the lookup")
         .expect("older source should match");
     assert_eq!(result.font_path, older.file_path);
@@ -1494,8 +1500,8 @@ fn lookup_family_skips_malformed_top_row_and_returns_valid_lower_source() {
         .execute(
             "INSERT INTO cached_family_keys(\
                 source_root, scope, font_path, face_index, family_name, \
-                family_name_key, key_kind, bold, italic\
-             ) VALUES(?1, 0, ?2, 'not-an-int', ?3, ?4, ?5, 0, 0)",
+                family_name_key, key_kind, weight, italic\
+             ) VALUES(?1, 0, ?2, 'not-an-int', ?3, ?4, ?5, 400, 0)",
             params![
                 &malformed_root,
                 &malformed.file_path,
@@ -1511,7 +1517,7 @@ fn lookup_family_skips_malformed_top_row_and_returns_valid_lower_source() {
         .unwrap();
 
     let result = cache
-        .lookup_family("Malformed Fallback", false, false)
+        .lookup_family("Malformed Fallback", 400, false)
         .expect("malformed top row should not suppress a valid candidate")
         .expect("valid lower source should match");
     assert_eq!(result.font_path, valid.file_path);
@@ -1554,7 +1560,7 @@ fn lookup_family_skips_over_limit_face_index_and_returns_valid_lower_source() {
         .unwrap();
 
     let result = cache
-        .lookup_family("Index Fallback", false, false)
+        .lookup_family("Index Fallback", 400, false)
         .expect("over-limit top row should not suppress a valid candidate")
         .expect("valid lower source should match");
     assert_eq!(result.font_path, valid.file_path);
@@ -1589,18 +1595,18 @@ fn lookup_family_distinguishes_bold_and_italic() {
 
     // Regular query hits regular file.
     let r = cache
-        .lookup_family("Source Han Sans", false, false)
+        .lookup_family("Source Han Sans", 400, false)
         .unwrap()
         .unwrap();
     assert_eq!(r.font_path, regular_path);
     // Bold query hits bold file.
     let b = cache
-        .lookup_family("Source Han Sans", true, false)
+        .lookup_family("Source Han Sans", 700, false)
         .unwrap()
         .unwrap();
     assert_eq!(b.font_path, bold_path);
     // Italic-not-present query misses.
-    let i = cache.lookup_family("Source Han Sans", false, true).unwrap();
+    let i = cache.lookup_family("Source Han Sans", 400, true).unwrap();
     assert!(i.is_none());
 }
 
@@ -1630,13 +1636,13 @@ fn lookup_family_prefers_exact_family_before_face_alias() {
         .unwrap();
 
     let exact_result = cache
-        .lookup_family("Shared Sans", false, false)
+        .lookup_family("Shared Sans", 400, false)
         .unwrap()
         .unwrap();
     assert_eq!(exact_result.font_path, exact_path);
 
     let alias_result = cache
-        .lookup_family("Shared Sans", true, true)
+        .lookup_family("Shared Sans", 700, true)
         .unwrap()
         .unwrap();
     assert_eq!(alias_result.font_path, alias_path);
@@ -1681,7 +1687,7 @@ fn lookup_family_finds_cjk_alias() {
 
     for name in &["Source Han Sans CN", "思源黑体 CN", "Noto Sans CJK SC"] {
         let result = cache
-            .lookup_family(name, false, false)
+            .lookup_family(name, 400, false)
             .unwrap()
             .unwrap_or_else(|| panic!("expected hit for {name}"));
         assert_eq!(result.font_path, cjk_path);
@@ -1716,14 +1722,11 @@ fn ttc_file_with_multiple_faces_is_supported() {
         .expect("TTC with 2 faces inserts cleanly");
 
     // Both family names resolve, each to the right face.
-    let m0 = cache
-        .lookup_family("MingLiU", false, false)
-        .unwrap()
-        .unwrap();
+    let m0 = cache.lookup_family("MingLiU", 400, false).unwrap().unwrap();
     assert_eq!(m0.font_path, mingliu_path);
     assert_eq!(m0.face_index, 0);
     let m1 = cache
-        .lookup_family("PMingLiU", false, false)
+        .lookup_family("PMingLiU", 400, false)
         .unwrap()
         .unwrap();
     assert_eq!(m1.font_path, mingliu_path);
@@ -1757,7 +1760,7 @@ fn lookup_family_is_deterministic_across_collisions() {
         .replace_folder(&real_folder_path(&font_dir), 100, &[zzz, aaa])
         .unwrap();
     // ORDER BY font_path → "aaa..." comes first.
-    let result = cache.lookup_family("Arial", false, false).unwrap().unwrap();
+    let result = cache.lookup_family("Arial", 400, false).unwrap().unwrap();
     assert_eq!(result.font_path, aaa_path);
 }
 
@@ -1782,14 +1785,14 @@ fn lookup_family_matches_across_case_and_nfc_form() {
         .replace_folder(&real_folder_path(&font_dir), 100, &[cafe])
         .unwrap();
     // Query in different case → hits.
-    let by_case = cache.lookup_family("CAFÉ", false, false).unwrap();
+    let by_case = cache.lookup_family("CAFÉ", 400, false).unwrap();
     assert!(
         by_case.is_some(),
         "case-insensitive lookup should match Café"
     );
     // Query in NFD form (decomposed e + combining acute) → hits.
     let nfd = "Cafe\u{0301}";
-    let by_nfd = cache.lookup_family(nfd, false, false).unwrap();
+    let by_nfd = cache.lookup_family(nfd, 400, false).unwrap();
     assert!(by_nfd.is_some(), "NFD-form lookup should match NFC store");
 }
 
@@ -1883,7 +1886,7 @@ fn same_root_scopes_own_faces_independently() {
         .unwrap();
     assert_eq!(remaining_faces, 1);
     assert!(cache
-        .lookup_family("Shared Sans", false, false)
+        .lookup_family("Shared Sans", 400, false)
         .unwrap()
         .is_some());
 }
@@ -1913,7 +1916,7 @@ fn transactional_clear_success_leaves_no_cached_sources() {
     assert_eq!(cache.clear_sources().unwrap(), 1);
     assert!(cache.list_sources().unwrap().is_empty());
     assert!(cache
-        .lookup_family("Clear Sans", false, false)
+        .lookup_family("Clear Sans", 400, false)
         .unwrap()
         .is_none());
 }
@@ -1943,7 +1946,7 @@ fn lookup_family_rejects_ntfs_case_renamed_font_and_falls_back_cleanly() {
     fs::rename(font_dir.join("UpperCase.ttf"), &lower_path).unwrap();
 
     let err = cache
-        .lookup_family("Case Sans", false, false)
+        .lookup_family("Case Sans", 400, false)
         .expect_err("stale-cased font_path must be rejected at lookup so subset_font cannot fail");
     assert!(
         err.to_string().contains("canonical spelling changed"),
@@ -2007,7 +2010,7 @@ fn ntfs_case_renamed_root_is_classified_as_modified_and_replaced_atomically() {
     assert_eq!(updated[0].source_root, live_snapshot.source_root);
     assert_eq!(updated[0].source_order, original_order);
     let hit = cache
-        .lookup_family("Pack Sans", false, false)
+        .lookup_family("Pack Sans", 400, false)
         .unwrap()
         .unwrap();
     assert_eq!(hit.font_path, refreshed_font.file_path);
@@ -2065,7 +2068,7 @@ fn lookup_prefers_shallow_then_newest_source() {
         )
         .unwrap();
     let hit = cache
-        .lookup_family("Priority Sans", false, false)
+        .lookup_family("Priority Sans", 400, false)
         .unwrap()
         .unwrap();
     assert_eq!(hit.font_path, shallow_old.file_path);
@@ -2093,7 +2096,7 @@ fn lookup_prefers_shallow_then_newest_source() {
         )
         .unwrap();
     let hit = cache
-        .lookup_family("Priority Sans", false, false)
+        .lookup_family("Priority Sans", 400, false)
         .unwrap()
         .unwrap();
     assert_eq!(hit.font_path, shallow_new.file_path);
@@ -2143,7 +2146,7 @@ fn lookup_prefers_exact_family_across_scopes_before_shallow_alias() {
         .unwrap();
 
     let hit = cache
-        .lookup_family("Cross Scope Sans", false, false)
+        .lookup_family("Cross Scope Sans", 400, false)
         .unwrap()
         .unwrap();
     assert_eq!(hit.font_path, recursive_exact.file_path);
@@ -2280,4 +2283,36 @@ fn snapshot_rejects_bidi_candidate_path() {
     fs::write(root.join("evil\u{202e}ttf.ttf"), b"candidate").unwrap();
     let err = snapshot_source_directories(&root, FontDirectoryScope::Shallow).unwrap_err();
     assert!(err.contains("contains invalid characters"), "got: {err}");
+}
+
+#[test]
+fn cached_lookup_preserves_numeric_weights_after_reopening() {
+    let (guard, path) = temp_cache_path();
+    let dir = guard.0.join("weights");
+    let faces = [400, 600, 700, 900].map(|weight| {
+        real_font_metadata(
+            &dir,
+            &format!("face-{weight}.ttf"),
+            0,
+            vec![FamilyKey {
+                family_name: "Example".into(),
+                weight,
+                italic: false,
+            }],
+            Vec::new(),
+        )
+    });
+    FontCache::open_or_create(&path)
+        .unwrap()
+        .replace_folder(&real_folder_path(&dir), 100, &faces)
+        .unwrap();
+    let cache = FontCache::open_or_create(&path).unwrap();
+    for weight in [400, 600, 700, 900] {
+        let face = cache
+            .lookup_family("Example", weight, false)
+            .unwrap()
+            .unwrap();
+        assert!(face.font_path.ends_with(&format!("face-{weight}.ttf")));
+    }
+    assert!(cache.lookup_family("Example", 600, true).unwrap().is_none());
 }

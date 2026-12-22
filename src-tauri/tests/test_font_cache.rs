@@ -633,7 +633,7 @@ fn write_fixture_ass_for_entry(
         .families
         .first()
         .expect("copied OS font must expose at least one family name");
-    let bold_flag = if entry.bold { "-1" } else { "0" };
+    let bold_flag = if entry.weight >= 600 { "-1" } else { "0" };
     let italic_flag = if entry.italic { "-1" } else { "0" };
     let content = FIXTURE_ASS.replace(
         "Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,",

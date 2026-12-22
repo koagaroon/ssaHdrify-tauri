@@ -101,7 +101,7 @@ fn main() -> ExitCode {
 
 // Wire a stderr-targeted env_logger so library-side `log::warn!` and
 // `log::error!` calls (dropzone path-rejections, font-scan canonicalize
-// failures, font-kit lookup details) become visible to CLI users.
+// failures, DirectWrite lookup details) become visible to CLI users.
 // Without an init, the log crate's default null logger discards every
 // message, leaving the user blind to "why did expand_dropped_paths
 // return empty?"-class issues. Default level `warn` keeps the happy

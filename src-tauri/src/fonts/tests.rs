@@ -715,9 +715,10 @@ fn legacy_name_merge_preserves_skrifa_english_primary_family_at_index_zero() {
         index: 0,
         families: vec!["Zeta Sans".to_string(), "Alpha Sans".to_string()],
         face_names: Vec::new(),
-        bold: false,
+        weight: 400,
         italic: false,
         size_bytes: 100,
+        modified_ns: 0,
     }];
     // Case 1: legacy duplicates already-decoded names -> order unchanged.
     merge_legacy_name_table_entries(
@@ -727,9 +728,10 @@ fn legacy_name_merge_preserves_skrifa_english_primary_family_at_index_zero() {
             index: 0,
             families: vec!["Alpha Sans".to_string(), "Zeta Sans".to_string()],
             face_names: Vec::new(),
-            bold: false,
+            weight: 400,
             italic: false,
             size_bytes: 100,
+            modified_ns: 0,
         }],
     );
     assert_eq!(entries[0].families, vec!["Zeta Sans", "Alpha Sans"]);
@@ -742,9 +744,10 @@ fn legacy_name_merge_preserves_skrifa_english_primary_family_at_index_zero() {
             index: 0,
             families: vec!["00 Legacy CJK".to_string()],
             face_names: Vec::new(),
-            bold: false,
+            weight: 400,
             italic: false,
             size_bytes: 100,
+            modified_ns: 0,
         }],
     );
     assert_eq!(
@@ -1159,9 +1162,10 @@ fn sample_entry(path: &str, family: &str, index: u32) -> LocalFontEntry {
         index,
         families: vec![family.to_string()],
         face_names: Vec::new(),
-        bold: false,
+        weight: 400,
         italic: false,
-        size_bytes: 123,
+        size_bytes: fs::metadata(path).map(|m| m.len()).unwrap_or(123),
+        modified_ns: crate::font_cache::try_modified_at(Path::new(path)).unwrap_or(0),
     }
 }
 
@@ -1192,20 +1196,20 @@ fn subset_with_index_display_error_carries_diagnostic_context() {
 fn user_font_key_lowercases_nfc_normalizes_and_separates_with_us() {
     // Case-insensitive — mirrors TS userFontKey case-fold contract.
     assert_eq!(
-        user_font_key("Arial", false, false),
-        user_font_key("ARIAL", false, false)
+        user_font_key("Arial", 400, false),
+        user_font_key("ARIAL", 400, false)
     );
     // NFC normalization — precomposed `é` and decomposed `e + ´` key
     // identically. Without NFC, a font name table storing `café` would
     // miss an ASS \fn `café` lookup (and vice versa).
-    let precomposed = user_font_key("caf\u{00e9}", false, false);
-    let decomposed = user_font_key("cafe\u{0301}", false, false);
+    let precomposed = user_font_key("caf\u{00e9}", 400, false);
+    let decomposed = user_font_key("cafe\u{0301}", 400, false);
     assert_eq!(precomposed, decomposed);
     // Bold and italic flags carry distinctly.
-    let plain = user_font_key("Arial", false, false);
-    let bold = user_font_key("Arial", true, false);
-    let italic = user_font_key("Arial", false, true);
-    let both = user_font_key("Arial", true, true);
+    let plain = user_font_key("Arial", 400, false);
+    let bold = user_font_key("Arial", 700, false);
+    let italic = user_font_key("Arial", 400, true);
+    let both = user_font_key("Arial", 700, true);
     assert_eq!(
         [&plain, &bold, &italic, &both]
             .iter()
@@ -1217,7 +1221,7 @@ fn user_font_key_lowercases_nfc_normalizes_and_separates_with_us() {
     // Separator is U+001F (Unit Separator); pin the exact byte shape so
     // future cross-layer audits land on the same encoding the TS layer
     // produces.
-    assert_eq!(plain, "arial\u{001F}0\u{001F}0");
+    assert_eq!(plain, "arial\u{001F}400\u{001F}0");
 }
 
 #[test]
@@ -1357,7 +1361,7 @@ fn parse_local_dream_han_serif_w22_keeps_duplicate_full_name_alias() {
             )
         });
 
-    assert!(sc_face.bold, "W22 should be classified as bold");
+    assert!(sc_face.weight >= 600, "W22 should be classified as bold");
     assert!(
         sc_face
             .face_names
@@ -1400,15 +1404,15 @@ fn user_font_lookup_returns_expected_rows_without_repeated_repreparing() {
     conn.execute_batch(
         "INSERT INTO font_sources VALUES('source', 1, 2, NULL, 0);
          INSERT INTO font_faces VALUES
-             (1, 'alpha-regular.ttf', 0, 0, 0, 1),
-             (2, 'alpha-bold.ttf', 1, 1, 0, 1),
-             (3, 'alpha-italic.ttf', 2, 0, 1, 1),
-             (4, 'beta-bold-italic.ttf', 3, 1, 1, 1);
+             (1, 'alpha-regular.ttf', 0, 400, 0, 1, 0),
+             (2, 'alpha-bold.ttf', 1, 700, 0, 1, 0),
+             (3, 'alpha-italic.ttf', 2, 400, 1, 1, 0),
+             (4, 'beta-bold-italic.ttf', 3, 700, 1, 1, 0);
          INSERT INTO font_source_faces VALUES
              ('source', 1), ('source', 2), ('source', 3), ('source', 4);
          INSERT INTO font_family_keys VALUES
-             ('alpha', 0, 0, 0, 1), ('alpha', 1, 0, 0, 2),
-             ('alpha', 0, 1, 0, 3), ('beta', 1, 1, 0, 4),
+             ('alpha', 400, 0, 0, 1), ('alpha', 700, 0, 0, 2),
+             ('alpha', 400, 1, 0, 3), ('beta', 700, 1, 0, 4),
              ('beta alias', 0, 0, 1, 4);",
     )
     .expect("font lookup fixtures should insert");
@@ -1439,7 +1443,7 @@ fn user_font_lookup_returns_expected_rows_without_repeated_repreparing() {
                     params![
                         crate::font_cache::family_lookup_key(family),
                         USER_FONT_KEY_KIND_FAMILY,
-                        i32::from(bold),
+                        if bold { 700 } else { 400 },
                         i32::from(italic),
                         USER_FONT_KEY_KIND_FACE_ALIAS,
                     ],
@@ -1499,7 +1503,7 @@ fn db_import_dedupes_faces_and_resolves_family() {
 
     assert_eq!(outcome.added, 1);
     assert_eq!(outcome.duplicated, 1);
-    let resolved = resolve_user_font("Demo Sans".to_string(), false, false)
+    let resolved = resolve_user_font("Demo Sans".to_string(), 400, false)
         .unwrap()
         .expect("family should resolve");
     assert_eq!(resolved.path, "C:\\Fonts\\A.ttf");
@@ -1546,22 +1550,23 @@ fn full_face_names_match_without_weakening_family_style_matching() {
             "Dream Han Serif SC W22".to_string(),
             "DreamHanSerifSC-W22".to_string(),
         ],
-        bold: true,
+        weight: 700,
         italic: false,
         size_bytes: temp_font_size,
+        modified_ns: crate::font_cache::try_modified_at(&temp_font_path).unwrap(),
     };
     let metadata = entries_to_cache_metadata(std::slice::from_ref(&entry)).unwrap();
     assert_eq!(metadata.len(), 1);
     let keys: HashSet<String> = metadata[0]
         .family_keys
         .iter()
-        .map(|key| user_font_key(&key.family_name, key.bold, key.italic))
+        .map(|key| user_font_key(&key.family_name, key.weight, key.italic))
         .collect();
 
-    assert!(keys.contains(&user_font_key("Dream Han Serif SC", true, false)));
-    assert!(keys.contains(&user_font_key("Dream Han Serif SC W22", true, false)));
-    assert!(!keys.contains(&user_font_key("Dream Han Serif SC", false, false)));
-    assert!(!keys.contains(&user_font_key("Dream Han Serif SC W22", false, false)));
+    assert!(keys.contains(&user_font_key("Dream Han Serif SC", 700, false)));
+    assert!(keys.contains(&user_font_key("Dream Han Serif SC W22", 700, false)));
+    assert!(!keys.contains(&user_font_key("Dream Han Serif SC", 400, false)));
+    assert!(!keys.contains(&user_font_key("Dream Han Serif SC W22", 400, false)));
     assert_eq!(
         metadata[0].face_name_aliases,
         vec![
@@ -1572,25 +1577,25 @@ fn full_face_names_match_without_weakening_family_style_matching() {
 
     commit_entries("source-dream-han", vec![entry]);
 
-    let direct_face_name = resolve_user_font("Dream Han Serif SC W22".to_string(), false, false)
+    let direct_face_name = resolve_user_font("Dream Han Serif SC W22".to_string(), 400, false)
         .unwrap()
         .expect("full face name should resolve regardless of ASS bold flag");
     assert_eq!(direct_face_name.path.as_str(), temp_font_path_str.as_str());
     assert_eq!(direct_face_name.index, 3);
 
-    let postscript_name = resolve_user_font("DreamHanSerifSC-W22".to_string(), false, true)
+    let postscript_name = resolve_user_font("DreamHanSerifSC-W22".to_string(), 400, true)
         .unwrap()
         .expect("PostScript face alias should resolve regardless of ASS italic flag");
     assert_eq!(postscript_name.path.as_str(), temp_font_path_str.as_str());
     assert_eq!(postscript_name.index, 3);
 
     assert!(
-        resolve_user_font("Dream Han Serif SC".to_string(), true, false)
+        resolve_user_font("Dream Han Serif SC".to_string(), 700, false)
             .unwrap()
             .is_some()
     );
     assert!(
-        resolve_user_font("Dream Han Serif SC".to_string(), false, false)
+        resolve_user_font("Dream Han Serif SC".to_string(), 400, false)
             .unwrap()
             .is_none()
     );
@@ -1607,29 +1612,31 @@ fn full_face_aliases_do_not_override_exact_family_matches() {
         index: 0,
         families: vec!["Shared Sans".to_string()],
         face_names: Vec::new(),
-        bold: false,
+        weight: 400,
         italic: false,
         size_bytes: 1_000_000,
+        modified_ns: 0,
     };
     let alias = LocalFontEntry {
         path: "C:\\Fonts\\AliasFace-Bold.otf".to_string(),
         index: 0,
         families: vec!["Other Sans".to_string()],
         face_names: vec!["Shared Sans".to_string()],
-        bold: true,
+        weight: 700,
         italic: false,
         size_bytes: 1_000_000,
+        modified_ns: 0,
     };
 
     commit_entries("source-exact", vec![exact]);
     commit_entries("source-alias-newer", vec![alias]);
 
-    let exact_result = resolve_user_font("Shared Sans".to_string(), false, false)
+    let exact_result = resolve_user_font("Shared Sans".to_string(), 400, false)
         .unwrap()
         .expect("exact family should resolve");
     assert_eq!(exact_result.path, "C:\\Fonts\\ExactSharedSans-Regular.otf");
 
-    let alias_result = resolve_user_font("Shared Sans".to_string(), true, true)
+    let alias_result = resolve_user_font("Shared Sans".to_string(), 700, true)
         .unwrap()
         .expect("face alias should resolve when exact style is absent");
     assert_eq!(alias_result.path, "C:\\Fonts\\AliasFace-Bold.otf");
@@ -1672,7 +1679,7 @@ fn provenance_overflow_messages_match_each_set_recovery_path() {
 }
 
 struct CacheProvenanceSnapshotGuard {
-    snapshot: HashSet<(String, u32)>,
+    snapshot: std::collections::HashMap<(String, u32), FontStamp>,
 }
 
 impl CacheProvenanceSnapshotGuard {
@@ -1702,7 +1709,7 @@ fn cache_provenance_gate_rejects_unregistered_path() {
     let path = "C:\\Fonts\\NotRegistered.ttf".to_string();
     let key = (path, 0);
     assert!(
-        !ALLOWED_CACHE_FONT_PATHS.lock().unwrap().contains(&key),
+        !ALLOWED_CACHE_FONT_PATHS.lock().unwrap().contains_key(&key),
         "unregistered cache path must NOT be in the provenance set"
     );
 }
@@ -1714,13 +1721,17 @@ fn cache_provenance_gate_accepts_registered_path() {
 
     let path = "C:\\Fonts\\Registered.ttf";
     let hit = crate::font_cache::FontLookupResult {
+        stamp: FontStamp {
+            size: 1,
+            modified_ns: 2,
+        },
         font_path: path.to_string(),
         face_index: 2,
     };
     register_cache_provenance(&hit).expect("register should succeed under cap");
     let key = (path.to_string(), 2);
     assert!(
-        ALLOWED_CACHE_FONT_PATHS.lock().unwrap().contains(&key),
+        ALLOWED_CACHE_FONT_PATHS.lock().unwrap().contains_key(&key),
         "registered (path, face_index) must be in the provenance set"
     );
     let wrong_face = (path.to_string(), 5);
@@ -1728,7 +1739,7 @@ fn cache_provenance_gate_accepts_registered_path() {
         !ALLOWED_CACHE_FONT_PATHS
             .lock()
             .unwrap()
-            .contains(&wrong_face),
+            .contains_key(&wrong_face),
         "different face_index on same path must not slip through pair-keyed gate"
     );
 }
@@ -1739,6 +1750,10 @@ fn cache_mutation_invalidation_clears_registered_lookup_provenance() {
     let _prov = CacheProvenanceSnapshotGuard::acquire();
     let path = "C:\\Fonts\\ReplacedAfterLookup.ttf";
     let hit = crate::font_cache::FontLookupResult {
+        stamp: FontStamp {
+            size: 1,
+            modified_ns: 2,
+        },
         font_path: path.to_string(),
         face_index: 0,
     };
@@ -1759,6 +1774,10 @@ fn cache_provenance_gate_is_capped_at_max_provenance() {
 
     for i in 0..MAX_PROVENANCE_CACHE_SIZE {
         let hit = crate::font_cache::FontLookupResult {
+            stamp: FontStamp {
+                size: 1,
+                modified_ns: 2,
+            },
             font_path: format!("C:\\Fonts\\Cap{i}.ttf"),
             face_index: 0,
         };
@@ -1770,6 +1789,10 @@ fn cache_provenance_gate_is_capped_at_max_provenance() {
         "set should sit exactly at the cap"
     );
     let overflow = register_cache_provenance(&crate::font_cache::FontLookupResult {
+        stamp: FontStamp {
+            size: 1,
+            modified_ns: 2,
+        },
         font_path: "C:\\Fonts\\Overflow.ttf".to_string(),
         face_index: 0,
     });
@@ -1802,7 +1825,7 @@ fn db_lookup_prefers_newer_source_for_same_family_key() {
         vec![sample_entry("C:\\Fonts\\New.ttf", "Demo Sans", 0)],
     );
 
-    let resolved = resolve_user_font("Demo Sans".to_string(), false, false)
+    let resolved = resolve_user_font("Demo Sans".to_string(), 400, false)
         .unwrap()
         .expect("family should resolve");
     assert_eq!(resolved.path, "C:\\Fonts\\New.ttf");
@@ -1822,14 +1845,14 @@ fn db_remove_and_clear_update_lookup_and_provenance() {
     );
 
     remove_font_source("source-b".to_string(), None).unwrap();
-    let resolved = resolve_user_font("Demo Sans".to_string(), false, false)
+    let resolved = resolve_user_font("Demo Sans".to_string(), 400, false)
         .unwrap()
         .expect("older source should become visible again");
     assert_eq!(resolved.path, "C:\\Fonts\\A.ttf");
     assert!(!is_user_font_face_registered("C:\\Fonts\\B.ttf", 0).unwrap());
 
     clear_font_sources().unwrap();
-    assert!(resolve_user_font("Demo Sans".to_string(), false, false)
+    assert!(resolve_user_font("Demo Sans".to_string(), 400, false)
         .unwrap()
         .is_none());
     assert!(!is_user_font_face_registered("C:\\Fonts\\A.ttf", 0).unwrap());
@@ -1857,13 +1880,13 @@ fn db_overlapping_sources_keep_independent_face_ownership() {
     drop(conn);
 
     remove_font_source("source-parent".to_string(), None).unwrap();
-    let resolved = resolve_user_font("Shared Sans".to_string(), false, false)
+    let resolved = resolve_user_font("Shared Sans".to_string(), 400, false)
         .unwrap()
         .expect("remaining owner should keep the shared face available");
     assert_eq!(resolved.path, "C:\\Fonts\\Shared.ttf");
 
     remove_font_source("source-child".to_string(), None).unwrap();
-    assert!(resolve_user_font("Shared Sans".to_string(), false, false)
+    assert!(resolve_user_font("Shared Sans".to_string(), 400, false)
         .unwrap()
         .is_none());
     assert!(!is_user_font_face_registered("C:\\Fonts\\Shared.ttf", 0).unwrap());
@@ -1877,20 +1900,20 @@ fn overlapping_rescan_refreshes_shared_face_metadata_and_keys() {
     commit_entries("source-parent", vec![sample_entry(path, "Old Family", 0)]);
 
     let mut replacement = sample_entry(path, "New Family", 0);
-    replacement.bold = true;
+    replacement.weight = 700;
     replacement.size_bytes = 456;
     commit_entries("source-child", vec![replacement]);
 
-    assert!(resolve_user_font("Old Family".to_string(), false, false)
+    assert!(resolve_user_font("Old Family".to_string(), 400, false)
         .unwrap()
         .is_none());
-    let refreshed = resolve_user_font("New Family".to_string(), true, false)
+    let refreshed = resolve_user_font("New Family".to_string(), 700, false)
         .unwrap()
         .expect("new metadata from the overlapping rescan should replace stale keys");
     assert_eq!(refreshed.path, path);
 
     remove_font_source("source-parent".to_string(), None).unwrap();
-    assert!(resolve_user_font("New Family".to_string(), true, false)
+    assert!(resolve_user_font("New Family".to_string(), 700, false)
         .unwrap()
         .is_some());
 }
@@ -2400,14 +2423,58 @@ fn subset_font_enforces_ipc_bounds_provenance_magic_and_system_dir_gates() {
 
     // 7. System-font provenance outside WINDOWS_SYSTEM_FONTS_DIR is rejected
     let sys_snapshot = ALLOWED_FONT_PATHS.lock().unwrap().clone();
-    ALLOWED_FONT_PATHS
-        .lock()
-        .unwrap()
-        .insert((valid_path_str.clone(), 0));
+    ALLOWED_FONT_PATHS.lock().unwrap().insert(
+        (valid_path_str.clone(), 0),
+        FontStamp {
+            size: 1,
+            modified_ns: 2,
+        },
+    );
     let sys_err = subset_font(valid_path_str, 0, vec![0x41]).unwrap_err();
     *ALLOWED_FONT_PATHS.lock().unwrap() = sys_snapshot;
     assert!(
         sys_err.contains("not in a system fonts directory"),
         "got: {sys_err}"
     );
+}
+
+#[test]
+fn local_lookup_keeps_numeric_weights_and_prefers_an_exact_match() {
+    let _guard = lock_font_state_for_test();
+    let _db = init_test_user_font_db("weight-lookup");
+    for weight in [600, 400, 900, 700] {
+        let mut font = sample_entry(&format!("face-{weight}.ttf"), "Example", 0);
+        font.weight = weight;
+        commit_entries(&format!("source-{weight}"), vec![font]);
+    }
+    for weight in [400, 600, 700, 900] {
+        let face = resolve_user_font("Example".into(), weight, false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(face.path, format!("face-{weight}.ttf"));
+    }
+    assert!(resolve_user_font("Example".into(), 0, false).is_err());
+    assert!(resolve_user_font("Example".into(), 1001, false).is_err());
+}
+
+#[test]
+fn replacement_after_analysis_requires_rescan_before_subsetting() {
+    let _guard = lock_font_state_for_test();
+    let _db = init_test_user_font_db("replaced-face");
+    let dir = make_fonts_test_dir("replaced-face");
+    let path = dir.join("selected.ttf");
+    fs::write(&path, b"OTTOoriginal").unwrap();
+    let name = normalize_canonical_path(&path.canonicalize().unwrap().to_string_lossy());
+    commit_entries("source", vec![sample_entry(&name, "Example", 0)]);
+    let face = resolve_user_font("Example".into(), 400, false)
+        .unwrap()
+        .unwrap();
+    let original = registered_font_stamp(&face.path, face.index)
+        .unwrap()
+        .unwrap();
+    original.check(&fs::File::open(&path).unwrap()).unwrap();
+    fs::write(&path, b"OTTOanother font").unwrap();
+    let error = subset_font(face.path, face.index, vec![65]).unwrap_err();
+    assert!(error.contains("Font changed since analysis"), "{error}");
+    fs::remove_dir_all(dir).unwrap();
 }

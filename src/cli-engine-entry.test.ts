@@ -406,6 +406,26 @@ describe("time shift timing-map engine helpers", () => {
 });
 
 describe("font embed engine helpers", () => {
+  it("keeps numeric weights separate through labels, attachment names and glyph collection", () => {
+    const plan = planFontEmbed({
+      inputPath: "C:/subs/example.ass",
+      content: SIMPLE_ASS.replace("Hello", String.raw`{\b400}A{\b600}B{\b700}C{\b900}D{\r}E{\b1}F`),
+    });
+    expect(
+      plan.fonts.map(({ weight, label, fontName, codepoints }) => [
+        weight,
+        label,
+        fontName,
+        codepoints,
+      ])
+    ).toEqual([
+      [400, "Arial", "arial.ttf", [65, 69]],
+      [600, "Arial 600", "arial_600.ttf", [66]],
+      [700, "Arial Bold", "arial_bold.ttf", [67, 70]],
+      [900, "Arial 900", "arial_900.ttf", [68]],
+    ]);
+  });
+
   it("plans font usage with embed output naming", () => {
     const plan = planFontEmbed({
       inputPath: "C:\\subs\\episode.ass",
@@ -417,7 +437,7 @@ describe("font embed engine helpers", () => {
     expect(plan.fonts).toHaveLength(1);
     expect(plan.fonts[0]!).toMatchObject({
       family: "Arial",
-      bold: false,
+      weight: 400,
       italic: false,
       fontName: "arial.ttf",
     });
@@ -490,7 +510,7 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Default,Hello
 });
 
 describe("font embed engine helpers — gap coverage", () => {
-  it("planFontEmbed collects every distinct (family, bold, italic) tuple referenced in dialogue", () => {
+  it("planFontEmbed collects every distinct (family, weight, italic) tuple referenced in dialogue", () => {
     const multiFontAss = `[Script Info]
 Title: Multi Font Test
 
@@ -512,7 +532,7 @@ Dialogue: 0,0:00:02.00,0:00:03.00,Other,Italic
     });
 
     expect(plan.fonts).toHaveLength(3);
-    const tuples = plan.fonts.map((f) => `${f.family}|${f.bold}|${f.italic}`);
+    const tuples = plan.fonts.map((f) => `${f.family}|${f.weight}|${f.italic}`);
     expect(new Set(tuples).size).toBe(3);
   });
 

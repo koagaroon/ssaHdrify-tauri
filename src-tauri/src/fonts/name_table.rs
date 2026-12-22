@@ -460,8 +460,8 @@ pub(super) fn decode_legacy_name_record(
     None
 }
 
-pub(super) fn legacy_face_style(data: &[u8], face_offset: usize) -> (bool, bool) {
-    let weight_bold = table_range(data, face_offset, b"OS/2")
+pub(super) fn legacy_face_style(data: &[u8], face_offset: usize) -> (u16, bool) {
+    let weight = table_range(data, face_offset, b"OS/2")
         .and_then(|(offset, len)| {
             if len >= 6 {
                 read_be_u16(data, offset + 4)
@@ -469,7 +469,7 @@ pub(super) fn legacy_face_style(data: &[u8], face_offset: usize) -> (bool, bool)
                 None
             }
         })
-        .is_some_and(|weight| weight >= 600);
+        .filter(|weight| (1..=1000).contains(weight));
     let (mac_bold, mac_italic) = table_range(data, face_offset, b"head")
         .and_then(|(offset, len)| {
             if len >= 46 {
@@ -480,7 +480,10 @@ pub(super) fn legacy_face_style(data: &[u8], face_offset: usize) -> (bool, bool)
         })
         .map(|style| ((style & 0x0001) != 0, (style & 0x0002) != 0))
         .unwrap_or((false, false));
-    (weight_bold || mac_bold, mac_italic)
+    (
+        weight.unwrap_or(if mac_bold { 700 } else { 400 }),
+        mac_italic,
+    )
 }
 
 #[cfg(test)]
@@ -495,7 +498,10 @@ pub(super) fn parse_legacy_name_table_entries(
     parse_legacy_name_table_entries_skipping_skrifa(
         data,
         canonical_string,
-        size_bytes,
+        FontStamp {
+            size: size_bytes,
+            modified_ns: 0,
+        },
         is_collection,
         max_faces,
         scan_id,
@@ -506,7 +512,7 @@ pub(super) fn parse_legacy_name_table_entries(
 pub(super) fn parse_legacy_name_table_entries_skipping_skrifa(
     data: &[u8],
     canonical_string: &str,
-    size_bytes: u64,
+    stamp: FontStamp,
     is_collection: bool,
     max_faces: u32,
     scan_id: u64,
@@ -653,15 +659,16 @@ pub(super) fn parse_legacy_name_table_entries_skipping_skrifa(
         let mut families: Vec<String> = families.into_iter().collect();
         families.sort();
         let face_names = materialize_face_name_aliases(face_name_variants);
-        let (bold, italic) = legacy_face_style(data, face_offset);
+        let (weight, italic) = legacy_face_style(data, face_offset);
         entries.push(LocalFontEntry {
             path: canonical_string.to_string(),
             index: face_index,
             families,
             face_names,
-            bold,
+            weight,
             italic,
-            size_bytes,
+            size_bytes: stamp.size,
+            modified_ns: stamp.modified_ns,
         });
     }
     entries
@@ -1051,24 +1058,22 @@ pub(super) fn try_parse_local_font_file(
     // directory could otherwise OOM the process by containing a .ttf
     // that's actually a hundred-gigabyte impostor file. Aligns with
     // subset_font's own MAX_FONT_DATA_SIZE cap.
-    let size_bytes = match fs::metadata(canonical) {
+    let stamp = match fs::metadata(canonical) {
         Ok(m) => {
             if m.len() > MAX_FONT_DATA_SIZE {
                 return Err(FontFileSkipReason::TooLargeBeforeRead);
             }
-            m.len()
+            FontStamp::from_metadata(&m).map_err(|_| FontFileSkipReason::MetadataUnreadable)?
         }
         Err(_) => return Err(FontFileSkipReason::MetadataUnreadable),
     };
+    let size_bytes = stamp.size;
     let is_collection = ext == "ttc" || ext == "otc";
     let max_faces = if is_collection { MAX_TTC_FACES } else { 1 };
 
     let canonical_string = normalize_canonical_path(&canonical.to_string_lossy());
 
-    // Read the file once and parse it with Skrifa only. Avoid
-    // font-kit here: on Windows its in-memory loader routes through
-    // DirectWrite and can retain/copy whole font blobs across huge scans.
-    //
+    // Keep file scans in Skrifa. DirectWrite is only used for installed font lookup.
     // bounded-read pattern closes the TOCTOU
     // window between the pre-read stat gate (`metadata.len()` check
     // above) and the unbounded `fs::read`. An attacker who can swap
@@ -1088,8 +1093,8 @@ pub(super) fn try_parse_local_font_file(
             Ok(f) => f,
             Err(_) => return Err(FontFileSkipReason::OpenFailed),
         };
-        let mut limited = file.take(MAX_FONT_DATA_SIZE + 1);
-        if limited.read_to_end(&mut data).is_err() {
+        let mut limited = (&file).take(MAX_FONT_DATA_SIZE + 1);
+        if limited.read_to_end(&mut data).is_err() || stamp.check(&file).is_err() {
             return Err(FontFileSkipReason::ReadFailed);
         }
     }
@@ -1159,7 +1164,7 @@ pub(super) fn try_parse_local_font_file(
         // the tail, so a panic before push leaves entries unchanged.
         let face_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let attrs = font_ref.attributes();
-            let bold = attrs.weight.value() >= 600.0;
+            let weight = attrs.weight.value().round().clamp(1.0, 1000.0) as u16;
             let italic = !matches!(attrs.style, skrifa::attribute::Style::Normal);
             let CollectedSkrifaFaceNames {
                 mut family_variants,
@@ -1172,7 +1177,7 @@ pub(super) fn try_parse_local_font_file(
 
             // Last-resort fallback: malformed fonts may have no family IDs but
             // still have a full name. Indexing that is better than silently
-            // dropping the face, and it avoids re-entering font-kit/DirectWrite.
+            // dropping the face, and it avoids re-entering DirectWrite.
             if family_variants.is_empty() {
                 if let Some(name) = face_name_variants.iter().min().cloned() {
                     primary_hint = Some(name.clone());
@@ -1184,11 +1189,12 @@ pub(super) fn try_parse_local_font_file(
                 family_variants,
                 face_name_variants,
                 primary_hint,
-                bold,
+                weight,
                 italic,
             ))
         }));
-        let (family_variants, face_name_variants, primary_hint, bold, italic) = match face_result {
+        let (family_variants, face_name_variants, primary_hint, weight, italic) = match face_result
+        {
             Ok(Some(values)) => values,
             Ok(None) => break,
             Err(_) => continue,
@@ -1236,9 +1242,10 @@ pub(super) fn try_parse_local_font_file(
             index: i,
             families,
             face_names,
-            bold,
+            weight,
             italic,
             size_bytes,
+            modified_ns: stamp.modified_ns,
         });
     }
     if font_scan_cancelled(scan_id) {
@@ -1248,7 +1255,7 @@ pub(super) fn try_parse_local_font_file(
     let legacy_entries = parse_legacy_name_table_entries_skipping_skrifa(
         &data,
         &canonical_string,
-        size_bytes,
+        stamp,
         is_collection,
         max_faces,
         scan_id,

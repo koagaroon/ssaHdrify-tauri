@@ -68,22 +68,6 @@
         }
       ]
     },
-    "pathfinder_simd@0.5.6": {
-      "license": "MIT OR Apache-2.0",
-      "revision": "6c3c0466f451c5bd2007087728cd168798cd64e8",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/pathfinder_simd-0.5.6-LICENSE-MIT.txt",
-          "url": "https://raw.githubusercontent.com/servo/pathfinder/6c3c0466f451c5bd2007087728cd168798cd64e8/LICENSE-MIT",
-          "sha256": "0621878e61f0d0fda054bcbe02df75192c28bde1ecc8289cbd86aeba2dd72720"
-        },
-        {
-          "path": "src/assets/licenses/native-sources/pathfinder_simd-0.5.6-LICENSE-APACHE.txt",
-          "url": "https://raw.githubusercontent.com/servo/pathfinder/6c3c0466f451c5bd2007087728cd168798cd64e8/LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        }
-      ]
-    },
     "serde_v8@0.323.0": {
       "license": "MIT",
       "revision": "093d4e3accc89ed4d0125c724f3c41173db0feaf",
@@ -166,18 +150,6 @@
         }
       ]
     },
-    "dwrote@0.11.5": {
-      "license": "MPL-2.0",
-      "revision": "5bbe910f7156213cdbaca4e1addfe85ea8b421ef",
-      "note": "The crate declares MPL-2.0 and its source carries the MPL Exhibit A notice; its package omits the full license. This is the official Mozilla license text.",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/MPL-2.0.txt",
-          "url": "https://www.mozilla.org/media/MPL/2.0/index.txt",
-          "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04"
-        }
-      ]
-    },
     "selectors@0.41.0": {
       "license": "MPL-2.0",
       "revision": "34d25f741765a0bdb894f8271852e633299352d8",
@@ -213,18 +185,6 @@
         }
       ],
       "note": "The published crate declares this license but omits its full text. The standard MIT text below is a template, not a recovered author notice; its placeholders do not assert a copyright year or owner. The exact crates.io package is the source authority. Any source copyright headers are reproduced separately. Its recorded Git revision is marked dirty and lacks the macros directory, so it does not establish the exact published source."
-    },
-    "pathfinder_geometry@0.5.1": {
-      "license": "MIT/Apache-2.0",
-      "revision": "a5e98fac00f433fe2ff4b2135383d82491b8bfc5",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/MIT-standard.txt",
-          "url": "https://spdx.org/licenses/MIT.txt",
-          "sha256": "c3b1b78bc8bd3ea13aa4bc9778442d16560270afa235006d816e5e88cef24db4"
-        }
-      ],
-      "note": "The published crate declares this license but omits its full text. The standard MIT text below is a template, not a recovered author notice; its placeholders do not assert a copyright year or owner. The exact crates.io package is the source authority. Any source copyright headers are reproduced separately. The recorded Git revision could not be retrieved from upstream; the published crate preserves the Pathfinder developer copyright statements included below."
     }
   },
   "supplements": [
@@ -238,30 +198,6 @@
           "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55"
         }
       ]
-    },
-    {
-      "name": "pathfinder_geometry source copyright statements",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/pathfinder_geometry-0.5.1-source-copyright.txt",
-          "url": "https://crates.io/crates/pathfinder_geometry/0.5.1",
-          "sha256": "5383f8aadf385303fc09c685339510966e5ea96aa5ed131fe90221bf7453db1e"
-        }
-      ],
-      "package": "pathfinder_geometry@0.5.1",
-      "note": "Copyright statements preserved from the published crate source headers, alongside its full license texts."
-    },
-    {
-      "name": "pathfinder_simd source copyright statements",
-      "files": [
-        {
-          "path": "src/assets/licenses/native-sources/pathfinder_simd-0.5.6-source-copyright.txt",
-          "url": "https://crates.io/crates/pathfinder_simd/0.5.6",
-          "sha256": "041356848fd707eedec6cdabb9aa371d38a1074e1af2b867b3fbe6218859f431"
-        }
-      ],
-      "package": "pathfinder_simd@0.5.6",
-      "note": "Copyright statements preserved from the published crate source headers, alongside its full license texts."
     },
     {
       "name": "tauri-plugin source copyright statements",

@@ -78,7 +78,7 @@ const MAX_TOTAL_CODEPOINTS = 1_000_000;
 
 export interface FontKey {
   family: string;
-  bold: boolean;
+  weight: number;
   italic: boolean;
 }
 
@@ -101,7 +101,7 @@ const DEFAULT_FONT_STYLE_LABELS: Readonly<FontStyleLabels> = {
  * Serialize a FontKey to a stable string for Map keys.
  */
 function fontKeyToString(key: FontKey): string {
-  return `${key.family}|${key.bold ? "B" : ""}${key.italic ? "I" : ""}`;
+  return `${key.family}|${key.weight}${key.italic ? "I" : ""}`;
 }
 
 /** Format a FontKey as a human-readable label (e.g., "Arial Bold Italic"). */
@@ -110,7 +110,8 @@ export function fontKeyLabel(
   styleLabels: Readonly<FontStyleLabels> = DEFAULT_FONT_STYLE_LABELS
 ): string {
   let label = key.family;
-  if (key.bold) label += ` ${styleLabels.bold}`;
+  if (key.weight === 700) label += ` ${styleLabels.bold}`;
+  else if (key.weight !== 400) label += ` ${key.weight}`;
   if (key.italic) label += ` ${styleLabels.italic}`;
   return label;
 }
@@ -341,7 +342,7 @@ function resolveDialogueBaseStyle(
     styleMap.get(styleName) ??
     styleMap.get("Default") ?? {
       family: "Arial",
-      bold: false,
+      weight: 400,
       italic: false,
     }
   );
@@ -407,7 +408,7 @@ export function collectFonts(assContent: string): FontUsage[] {
           styleColumns.italicIdx >= 0 ? (fields[styleColumns.italicIdx]?.trim() ?? "0") : "0";
         styleMap.set(styleName, {
           family,
-          bold: (Number.parseInt(rawBold, 10) || 0) !== 0,
+          weight: styleWeight(rawBold),
           italic: (Number.parseInt(rawItalic, 10) || 0) !== 0,
         });
       }
@@ -440,7 +441,7 @@ export function collectFontsWithParser(assContent: string, parser: AssParseFunct
       if (!styleName) continue;
       styleMap.set(styleName, {
         family: family || "Arial",
-        bold: (Number.parseInt(style.Bold || "0", 10) || 0) !== 0,
+        weight: styleWeight(style.Bold || "0"),
         italic: (Number.parseInt(style.Italic || "0", 10) || 0) !== 0,
       });
     }
@@ -680,14 +681,10 @@ function applyOverrideTags(
       }
       case "b": {
         const weight = parseTagInteger(tag.value);
-        if (weight === null || !(weight === 0 || weight === 1 || weight >= 100)) {
-          font.bold = style.bold;
-        } else {
-          // FontKey has a boolean bold axis, while libass preserves exact
-          // weights >=100. Keep the existing regular/bold threshold without
-          // claiming exact fidelity for intermediate weights.
-          font.bold = weight === 1 || weight >= 700;
-        }
+        if (weight === 0) font.weight = 400;
+        else if (weight === 1) font.weight = 700;
+        else if (weight !== null && weight >= 100) font.weight = Math.min(weight, 1000);
+        else font.weight = style.weight;
         break;
       }
       case "i": {
@@ -709,6 +706,12 @@ function applyOverrideTags(
 
 function trimTrailingTagSpaces(value: string): string {
   return value.replace(/[ \t]+$/u, "");
+}
+
+function styleWeight(value: string): number {
+  const weight = Number.parseInt(value, 10) || 0;
+  if (weight >= 100) return Math.min(weight, 1000);
+  return weight === 0 ? 400 : 700;
 }
 
 function parseTagInteger(value: string): number | null {

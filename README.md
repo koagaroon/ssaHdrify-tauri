@@ -164,6 +164,10 @@ ASS/SSA timing operations follow the `Format:` declaration in `[Events]`, includ
 4. 选择输出位置：默认保存到源字幕旁，也可以保存到指定文件夹；指定文件夹模式会将输出平铺到该文件夹，重复输出名会自动跳过 / Choose the output location: save beside each source subtitle by default, or save into a chosen folder; chosen-folder mode writes flat outputs into that folder and skips duplicate output names
 5. 点击「嵌入已选字体」，将子集化后的字体数据写入 `.embedded.ass` 输出文件 / Click **Embed Selected Fonts** to write the subset font data into `.embedded.ass` output files
 
+字体匹配保留 ASS 的数字字重，例如 `\b600`（半粗）和 `\b900`（特黑）。Windows 已安装字体通过 DirectWrite 匹配。缺少精确字重时，匹配结果可能是相近字重。嵌入前会检查字体文件大小和修改时间，如果文件已变化，请重新扫描字体来源并重新分析字幕。
+
+SSA HDRify keeps numeric ASS font weights such as `\b600` (Semibold) and `\b900` (Black). DirectWrite matches installed Windows fonts. A nearby weight may be used if the requested face is unavailable. If a font’s size or modification time changes after analysis, rescan the font source and analyze the subtitles again before embedding.
+
 字幕组排版所用的字体往往没有安装在系统中。打开「字体来源 / Font Sources」面板：选择「添加文件夹 / Add Folder」只扫描所选文件夹这一层；选择「添加字体库 / Add Font Library」会扫描所选根目录及其所有子文件夹。这些字体无需安装到系统即可参与匹配。
 
 Fonts commonly used in fan-sub typesetting are often not installed system-wide. Open **Font Sources**: **Add Folder** scans only the selected folder, while **Add Font Library** scans the selected root and all of its subfolders. These fonts can be matched without installing them into the OS.
@@ -440,7 +444,7 @@ At startup, `embed` validates each cached source's directory inventory and candi
 - 单个字体文件的扫描/子集化读取上限为 **64 MiB**；超过会被拒绝并报告错误。
 - 递归扫描不会跟随符号链接、Windows junction 或其他 reparse point（重解析点），从而避免越过所选字体库根目录或形成目录循环。
 - GUI 和 CLI 各自使用独立缓存文件，避免 SQLite 锁竞争；同一个可执行文件同一时间只会打开一个缓存文件（默认路径或 `--cache-file` 覆盖路径）。当 `chain` 包含 `embed` 步骤时，会以只读方式读取持久化缓存（遵循 `--no-cache` 与 `--cache-file`，检测到漂移时自动回退且不修改缓存文件）；不包含 `embed` 步骤的 `chain` 会提示缓存参数不生效。
-- 字体缓存目前使用格式版本 7，不会自动迁移旧缓存。v1.7.1 及更早版本的缓存可能包含缺少恢复标记的不完整扫描结果，因此需要明确重建一次：GUI 用户应选择「清除缓存」后重新添加字体来源；CLI 用户应删除命令报告的不兼容缓存文件，再使用自己的 `--font-dir` 或 `--recursive-font-dir` 来源运行 `refresh-fonts`。旧缓存不会被静默改写。
+- 字体缓存格式版本 8 会记录数字字重。旧缓存缺少该信息，程序不会自动改写。请先记下字体来源。图形界面中选择「清除缓存」后重新添加来源。命令行用户可先将程序报告的不兼容缓存文件移到别处，再用 `refresh-fonts` 和 `--font-dir` 或 `--recursive-font-dir` 重建。重建只影响字体索引，不会删除字体文件。
 
 - `--font-dir` and GUI **Add Folder** always scan one level; only `--recursive-font-dir` and **Add Font Library** recurse. The same root can be tracked independently in both scopes.
 - The font cache tracks at most 256 sources. A recursive scan is also bounded to 4096 real directories, 64 levels, 50,000 candidate font files, 128 GiB of candidate-file data, and 200,000 directory entries.
@@ -448,7 +452,7 @@ At startup, `embed` validates each cached source's directory inventory and candi
 - A single font file is capped at **64 MiB** for scanning/subsetting; larger files are refused with an error.
 - Recursive scans do not follow symbolic links, Windows junctions, or other reparse points, which prevents traversal outside the chosen library root and directory cycles.
 - GUI and CLI use separate cache files to avoid SQLite lock contention; a single binary opens exactly one cache at a time (default path or `--cache-file` override). When `chain` includes an `embed` step, it consults the persistent cache in read-only mode (honoring `--no-cache` and `--cache-file` and falling back on drift without mutating the cache); chains without an `embed` step report those flags as inert.
-- The font cache now uses format version 7 and does not migrate older caches automatically. Caches from v1.7.1 or earlier may contain incomplete scans without a recovery marker, so they need one explicit rebuild: GUI users should choose **Clear cache** and add their font sources again; CLI users should remove the incompatible cache file reported by the command, then run `refresh-fonts` with their own `--font-dir` or `--recursive-font-dir` sources. The old cache is not silently rewritten.
+- Font cache format 8 records numeric weights. Older indexes lack this information and are left intact. Note your source folders before rebuilding. In the GUI choose **Clear cache**, then add the sources again. For the CLI, move the reported incompatible cache file aside, then run `refresh-fonts` with `--font-dir` or `--recursive-font-dir`. Rebuilding the index leaves font files untouched.
 
 ---
 
@@ -698,7 +702,7 @@ Before installing dependencies, run `node scripts/check-npm-install.mjs` directl
                                     │
 ┌───────────────────────────────────┴──────────────────────────────────────────┐
 │  Shared Rust crates                                                          │
-│  - font-kit (system font discovery + matching)                               │
+│  - DirectWrite (installed Windows font matching)                            │
 │  - Skera (subsetting) and Skrifa (font metadata)                             │
 │  - chardetng + encoding_rs (encoding detection + conversion)                 │
 │  - serde / serde_json (serialization)                                        │
@@ -772,7 +776,7 @@ The tables below list the main direct dependencies and bundled assets. For the f
 | [Color.js](https://colorjs.io/)                                              | MIT                                                                                                                                                               | HDR 色彩空间转换 (PQ/HLG) / HDR color space conversion                                                         |
 | [ass-compiler](https://github.com/weizhenye/ass-compiler)                    | MIT                                                                                                                                                               | ASS 字幕解析（字体收集）/ ASS subtitle parsing for font collection                                             |
 | [entities](https://github.com/fb55/entities)                                 | BSD-2-Clause                                                                                                                                                      | WebVTT 文本字符引用解码（GUI 与 CLI）/ WebVTT text character-reference decoding (GUI and CLI)                  |
-| [font-kit](https://github.com/servo/font-kit)                                | MIT OR Apache-2.0                                                                                                                                                 | Windows 系统字体发现 (Rust) / Windows system font discovery                                                    |
+| [windows-rs](https://github.com/microsoft/windows-rs) | MIT OR Apache-2.0 | 通过 Windows 自带的 [DirectWrite](https://learn.microsoft.com/windows/win32/directwrite/direct-write-portal) 查找系统字体 / Rust bindings for installed font matching through Windows DirectWrite. Windows supplies DirectWrite. |
 | [Fontations](https://github.com/googlefonts/fontations)                      | MIT OR Apache-2.0                                                                                                                                                 | 字体子集化及字体数据读写 / Font subsetting, reading and writing with Skera, Skrifa, read-fonts and write-fonts |
 | [chardetng](https://github.com/hsivonen/chardetng)                           | MIT OR Apache-2.0                                                                                                                                                 | 编码检测 (Firefox 引擎) / Encoding detection (Firefox's engine)                                                |
 | [encoding_rs](https://github.com/hsivonen/encoding_rs)                       | (Apache-2.0 OR MIT) AND BSD-3-Clause                                                                                                                              | 编码转换 / Encoding conversion                                                                                 |

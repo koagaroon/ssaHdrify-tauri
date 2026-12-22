@@ -45,7 +45,7 @@ import { stripUnicodeControls } from "../../lib/unicode-controls";
  *  - "local"  — this run's font sources (in-memory map or session DB).
  *  - "cache"  — persistent gui_font_cache (#5); fonts indexed in a
  *               previous launch or via the CLI's refresh-fonts.
- *  - "system" — OS-installed system fonts via font-kit. */
+ *  - "system" — OS-installed system fonts via DirectWrite. */
 export type FontProvenance = "local" | "cache" | "system";
 
 export interface FontInfo {
@@ -61,12 +61,12 @@ export interface FontInfo {
 
 /** Resolution-only fields for a system-font lookup — everything in
  *  FontInfo except the per-file `key` and `glyphCount`. Used as the
- *  value type of the system-font cache so a single (family, bold,
+ *  value type of the system-font cache so a single (family, weight,
  *  italic) lookup can be reused across every file in a batch. */
 export type SystemFontResolution = Pick<FontInfo, "filePath" | "fontIndex" | "error" | "source">;
 
 /**
- * Map key for the user font map: family + bold + italic joined by U+001F
+ * Map key for the user font map: family + weight + italic joined by U+001F
  * (Unit Separator). Family is lowercased.
  *
  * The separator is a control character that real font family names never
@@ -80,14 +80,14 @@ export type SystemFontResolution = Pick<FontInfo, "filePath" | "fontIndex" | "er
  * same derivation is trivially reproducible in the UI layer.
  */
 const USER_FONT_KEY_SEP = "\u001F";
-export function userFontKey(family: string, bold: boolean, italic: boolean): string {
+export function userFontKey(family: string, weight: number, italic: boolean): string {
   // NFC-normalize before lowercase so equivalent Unicode family names
   // key identically. Without this,
   // precomposed `é` (U+00E9) vs decomposed `e + ´` (U+0065+U+0301)
   // produce different keys for the same visual family — embedFonts
   // then silently mismatches its usage record at lookup time.
   const normalized = family.normalize("NFC").toLowerCase();
-  return `${normalized}${USER_FONT_KEY_SEP}${bold ? "1" : "0"}${USER_FONT_KEY_SEP}${italic ? "1" : "0"}`;
+  return `${normalized}${USER_FONT_KEY_SEP}${weight}${USER_FONT_KEY_SEP}${italic ? "1" : "0"}`;
 }
 
 export interface EmbedProgress {
@@ -142,7 +142,7 @@ export function buildUserFontMap(faces: LocalFontEntry[]): Map<string, LocalFont
   const map = new Map<string, LocalFontEntry>();
   for (const face of faces) {
     for (const family of face.families) {
-      map.set(userFontKey(family, face.bold, face.italic), face);
+      map.set(userFontKey(family, face.weight, face.italic), face);
     }
   }
   // Full-face/PostScript aliases are fallback keys. Insert them after
@@ -155,12 +155,9 @@ export function buildUserFontMap(faces: LocalFontEntry[]): Map<string, LocalFont
     const faceNames = face.faceNames ?? face.face_names ?? [];
     for (const faceName of faceNames) {
       if (familyLookupKeys.has(faceName.normalize("NFC").toLowerCase())) continue;
-      for (const bold of [false, true]) {
-        for (const italic of [false, true]) {
-          const key = userFontKey(faceName, bold, italic);
-          if (!map.has(key)) map.set(key, face);
-        }
-      }
+      // Zero is reserved for a face alias, independent of the requested style.
+      const key = userFontKey(faceName, 0, false);
+      if (!map.has(key)) map.set(key, face);
     }
   }
   return map;
@@ -171,7 +168,7 @@ export function buildUserFontMap(faces: LocalFontEntry[]): Map<string, LocalFont
  * user-provided local font (preferred) or a system-installed font.
  *
  * @param assContent - Full ASS file content
- * @param userFontMap - Optional map keyed by `userFontKey(family, bold, italic)`.
+ * @param userFontMap - Optional map keyed by `userFontKey(family, weight, italic)`.
  *                     Build with `buildUserFontMap()`. When present, entries
  *                     override system matches so that tests and small
  *                     in-memory callers can inject local fonts directly.
@@ -231,10 +228,11 @@ export async function analyzeFonts(
   // either way; only the UI badge would be technically stale, not the
   // embed result.
   for (const usage of usages) {
-    const key = userFontKey(usage.key.family, usage.key.bold, usage.key.italic);
+    const key = userFontKey(usage.key.family, usage.key.weight, usage.key.italic);
     const base = { key: usage.key, glyphCount: usage.codepoints.size };
 
-    const local = userFontMap?.get(key);
+    const local =
+      userFontMap?.get(key) ?? userFontMap?.get(userFontKey(usage.key.family, 0, false));
     if (local) {
       if (isDev) console.debug(`[ssaHdrify] '${usage.key.family}' → LOCAL ${local.path}`);
       infos.push({
@@ -251,7 +249,7 @@ export async function analyzeFonts(
       let localResult = effectiveLocalCache?.get(key);
       if (localResult === undefined) {
         try {
-          localResult = await resolveUserFont(usage.key.family, usage.key.bold, usage.key.italic);
+          localResult = await resolveUserFont(usage.key.family, usage.key.weight, usage.key.italic);
         } catch (error) {
           infos.push({
             ...base,
@@ -287,7 +285,7 @@ export async function analyzeFonts(
     let cacheResult = cacheLookupCache?.get(key);
     if (cacheResult === undefined) {
       try {
-        cacheResult = await lookupFontFamily(usage.key.family, usage.key.bold, usage.key.italic);
+        cacheResult = await lookupFontFamily(usage.key.family, usage.key.weight, usage.key.italic);
       } catch (error) {
         if (isDev)
           console.debug(`[ssaHdrify] persistent cache lookup failed; falling through`, error);
@@ -308,7 +306,7 @@ export async function analyzeFonts(
     }
 
     // System lookup — first check the optional batch-shared cache so the
-    // same (family, bold, italic) doesn't trigger N findSystemFont IPC
+    // same (family, weight, italic) doesn't trigger N findSystemFont IPC
     // calls for an N-file batch. Cache holds both successful matches AND
     // misses; reusing a known miss avoids re-running a guaranteed-failing
     // lookup on every subsequent file that references the same font.
@@ -319,7 +317,7 @@ export async function analyzeFonts(
     }
 
     try {
-      const result = await findSystemFont(usage.key.family, usage.key.bold, usage.key.italic);
+      const result = await findSystemFont(usage.key.family, usage.key.weight, usage.key.italic);
       if (isDev) console.debug(`[ssaHdrify] '${usage.key.family}' → SYSTEM ${result.path}`);
       const resolution: SystemFontResolution = {
         filePath: result.path,
@@ -367,7 +365,7 @@ export interface FileAnalysis {
  * Aggregate per-file analyses into a unified font list.
  *
  * Used by the batch detection grid: the user sees ONE row per unique
- * `(family, bold, italic)` triple referenced anywhere in the batch,
+ * `(family, weight, italic)` triple referenced anywhere in the batch,
  * with `glyphCount` reflecting the UNION of codepoints across every
  * file that uses that font. Source / status comes from any file's
  * resolution (all files were analyzed against the same local-font resolver,
@@ -436,7 +434,7 @@ export function aggregateFonts(perFile: Map<string, FileAnalysis>): {
   const usageMap = new Map<string, { key: FontKey; codepoints: Set<number> }>();
   for (const analysis of perFile.values()) {
     for (const u of analysis.usages) {
-      const k = userFontKey(u.key.family, u.key.bold, u.key.italic);
+      const k = userFontKey(u.key.family, u.key.weight, u.key.italic);
       let entry = usageMap.get(k);
       if (!entry) {
         entry = { key: u.key, codepoints: new Set<number>() };
@@ -456,7 +454,7 @@ export function aggregateFonts(perFile: Map<string, FileAnalysis>): {
   const infoTemplate = new Map<string, FontInfo>();
   for (const analysis of perFile.values()) {
     for (const info of analysis.infos) {
-      const k = userFontKey(info.key.family, info.key.bold, info.key.italic);
+      const k = userFontKey(info.key.family, info.key.weight, info.key.italic);
       if (!infoTemplate.has(k)) {
         infoTemplate.set(k, info);
       }
@@ -657,11 +655,11 @@ export async function embedFonts(
   // and matches how analyzeFonts builds its own keyed maps.
   const usageByKey = new Map<string, FontUsage>();
   for (const u of fontUsages) {
-    usageByKey.set(userFontKey(u.key.family, u.key.bold, u.key.italic), u);
+    usageByKey.set(userFontKey(u.key.family, u.key.weight, u.key.italic), u);
   }
 
   // Group FontInfo entries by the underlying resolved face — the
-  // `(filePath, fontIndex, bold, italic)` tuple. Family aliases that
+  // `(filePath, fontIndex, weight, italic)` tuple. Family aliases that
   // resolve to the same face (e.g., the English `Microsoft YaHei` and
   // Chinese `微软雅黑` both pointing at `msyh.ttc` face 0) otherwise
   // produce duplicate subset operations with byte-identical payloads
@@ -683,7 +681,7 @@ export async function embedFonts(
   // an escape sequence so U+001F does not look blank in text diffs.
   const FACE_DEDUP_SEP = "\u001F";
   const faceDedupKey = (info: FontInfo): string =>
-    `${info.filePath}${FACE_DEDUP_SEP}${info.fontIndex}${FACE_DEDUP_SEP}${info.key.bold ? "1" : "0"}${FACE_DEDUP_SEP}${info.key.italic ? "1" : "0"}`;
+    `${info.filePath}${FACE_DEDUP_SEP}${info.fontIndex}${FACE_DEDUP_SEP}${info.key.weight}${FACE_DEDUP_SEP}${info.key.italic ? "1" : "0"}`;
 
   // Per-alias entries are preserved so the main-pass fallback can
   // subset each alias separately when the merged-union codepoint
@@ -716,7 +714,7 @@ export async function embedFonts(
     if (!info.filePath) continue;
 
     const label = fontKeyLabel(info.key, fontStyleLabels);
-    const usage = usageByKey.get(userFontKey(info.key.family, info.key.bold, info.key.italic));
+    const usage = usageByKey.get(userFontKey(info.key.family, info.key.weight, info.key.italic));
     if (!usage) {
       // Selected FontInfo has no matching FontUsage — means analyzeFonts and
       // the current fontUsages array disagree, which should be impossible if

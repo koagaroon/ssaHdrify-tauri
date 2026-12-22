@@ -8,6 +8,8 @@
 //! - `scan`: bounded directory/file discovery, preflight, and cancellation
 //! - `subset`: system font lookup, provenance gating, and `Skera` subsetting
 
+#[cfg(windows)]
+mod directwrite;
 mod name_table;
 mod scan;
 mod session_db;
@@ -321,12 +323,43 @@ pub struct LocalFontEntry {
     pub families: Vec<String>,
     /// Full-face / PostScript aliases that identify this exact face.
     pub face_names: Vec<String>,
-    /// True when OS/2 weight >= 600 (SemiBold+). Matches ASS \b1 semantics.
-    pub bold: bool,
+    /// OpenType weight, including intermediate values such as 600.
+    pub weight: u16,
     /// True for Italic or Oblique styles.
     pub italic: bool,
     /// File size on disk — useful for UI display.
     pub size_bytes: u64,
+    #[serde(skip)]
+    pub(crate) modified_ns: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct FontStamp {
+    pub(super) size: u64,
+    pub(super) modified_ns: i64,
+}
+
+impl FontStamp {
+    fn from_metadata(metadata: &std::fs::Metadata) -> Result<Self, String> {
+        let modified_ns = crate::font_cache::metadata_modified_at(metadata)
+            .ok_or("Cannot verify the font modification time")?;
+        Ok(Self {
+            size: metadata.len(),
+            modified_ns,
+        })
+    }
+
+    fn check(&self, file: &std::fs::File) -> Result<(), String> {
+        let metadata = file
+            .metadata()
+            .map_err(|_| "Cannot verify the open font file")?;
+        if !metadata.is_file() || *self != Self::from_metadata(&metadata)? {
+            return Err(
+                "Font changed since analysis. Rescan the font source and analyze again.".into(),
+            );
+        }
+        Ok(())
+    }
 }
 
 /// Convert scan entries to persistent-cache rows, dedup-statting each
@@ -370,7 +403,7 @@ pub fn entries_to_cache_metadata(
         let mtime = *mtime_cache.entry(e.path.as_str()).or_insert_with(|| {
             crate::font_cache::try_modified_at(Path::new(e.path.as_str())).unwrap_or(-1)
         });
-        if mtime < 0 {
+        if mtime < 0 || mtime != e.modified_ns {
             return Err(format!(
                 "Font metadata changed or became unreadable before caching: {}",
                 e.path
@@ -380,7 +413,7 @@ pub fn entries_to_cache_metadata(
         for family_name in &e.families {
             family_keys.push(crate::font_cache::FamilyKey {
                 family_name: family_name.clone(),
-                bold: e.bold,
+                weight: e.weight,
                 italic: e.italic,
             });
         }
@@ -395,6 +428,13 @@ pub fn entries_to_cache_metadata(
         });
     }
     Ok(metadata)
+}
+
+pub(super) fn validate_weight(weight: u16) -> Result<(), String> {
+    if !(1..=1000).contains(&weight) {
+        return Err("Font weight must be between 1 and 1000".into());
+    }
+    Ok(())
 }
 
 pub(crate) fn has_allowed_font_extension(path: &Path) -> bool {

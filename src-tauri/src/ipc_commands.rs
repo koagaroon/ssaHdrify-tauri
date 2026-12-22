@@ -59,11 +59,11 @@ pub async fn read_timing_map_file(app: tauri::AppHandle, path: String) -> Result
 #[tauri::command]
 pub async fn find_system_font(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<FontLookupResult, String> {
     run_blocking_command("find_system_font", move || {
-        crate::fonts::find_system_font(family, bold, italic)
+        crate::fonts::find_system_font(family, weight, italic)
     })
     .await
 }
@@ -143,11 +143,11 @@ pub async fn scan_font_files(
 #[tauri::command]
 pub async fn resolve_user_font(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<Option<FontLookupResult>, String> {
     run_blocking_command("resolve_user_font", move || {
-        crate::fonts::resolve_user_font(family, bold, italic)
+        crate::fonts::resolve_user_font(family, weight, italic)
     })
     .await
 }
@@ -204,11 +204,11 @@ pub async fn clear_font_cache() -> Result<(), String> {
 #[tauri::command]
 pub async fn lookup_font_family(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<Option<FontLookupResult>, String> {
     run_blocking_command("lookup_font_family", move || {
-        crate::font_cache_commands::lookup_font_family(family, bold, italic)
+        crate::font_cache_commands::lookup_font_family(family, weight, italic)
     })
     .await
 }

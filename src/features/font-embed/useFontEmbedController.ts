@@ -48,7 +48,7 @@ export type FontEmbedOutputMode = "beside_input" | "chosen_dir";
  *  array indices here was the prior bug: indices shifted on reorder and the
  *  user embedded fonts they hadn't checked. */
 export function fontSelectionKey(info: FontInfo): string {
-  return userFontKey(info.key.family, info.key.bold, info.key.italic);
+  return userFontKey(info.key.family, info.key.weight, info.key.italic);
 }
 
 /** Stable keys of fonts that resolved to a file — used to pre-check them in the UI. */

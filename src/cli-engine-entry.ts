@@ -163,7 +163,7 @@ export interface FontEmbedPlanResult {
 
 export interface FontEmbedUsage {
   family: string;
-  bold: boolean;
+  weight: number;
   italic: boolean;
   label: string;
   fontName: string;
@@ -408,7 +408,7 @@ export function planFontDiagnostics(
 function toFontEmbedUsages(usages: ReturnType<typeof collectFonts>): FontEmbedUsage[] {
   return usages.map((usage) => ({
     family: usage.key.family,
-    bold: usage.key.bold,
+    weight: usage.key.weight,
     italic: usage.key.italic,
     label: fontKeyLabel(usage.key),
     fontName: buildFontFileName(usage.key),

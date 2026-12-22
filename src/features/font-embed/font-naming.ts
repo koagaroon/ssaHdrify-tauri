@@ -43,7 +43,8 @@ export function buildFontFileName(key: FontKey): string {
   } else if (/[^\u0020-\u007e]/u.test(key.family)) {
     name = `${name}_${familyStableHash(key.family)}`;
   }
-  if (key.bold) name += "_bold";
+  if (key.weight === 700) name += "_bold";
+  else if (key.weight !== 400) name += `_${key.weight}`;
   if (key.italic) name += "_italic";
   return `${name}.ttf`;
 }

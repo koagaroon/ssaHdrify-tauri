@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "src-tauri/Cargo.lock": "76e0d6701fcdd30f7a364a258a38248ba4b0cc3246851d59d960d454d0fb3bce",
-    "src-tauri/Cargo.toml": "f21cbd02b325eecfbb25d7fc6be79bfedc6e097236209a60045a39dc5b9ee9ca",
+    "src-tauri/Cargo.lock": "a5661bc8cef099944f89fbcbd16b2495fa8044bd1c50570de957b3aee72b10d8",
+    "src-tauri/Cargo.toml": "f5fac098d69971339cdfa99d4b835674944e8bc662edf661d3fd3bc6362b322d",
     "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
     "src-tauri/sqlite-bundle.json": "209223f1aa35c26616f2876fc9e8e1d7a9df6188c2714a07e781273115e50655",
-    "scripts/native-notice-sources.json": "ef1577e3dca2cfd8389019192ab4a2e4b5d70bc7d6ff9e68438ac8bd2c54fd17",
+    "scripts/native-notice-sources.json": "98854cff5e831db6b1c8bbcc20d432ee15bfed761eb213d6214453b337ae48f9",
     ".cargo/config": null,
     ".cargo/config.toml": null,
     "src-tauri/.cargo/config": null,
     "src-tauri/.cargo/config.toml": null
   },
-  "sha256": "b13247deda5d8534fc57752b69899261fda7e1bf6541a4b88a96c2d4ff7569b1",
+  "sha256": "de4fcb7c4438a33889b08e25799f8a3465c909a356f1f6fb3849017dfee66f61",
   "packages": [
     {
       "name": "adler2",
@@ -1700,20 +1700,6 @@
       ]
     },
     {
-      "name": "dwrote",
-      "version": "0.11.5",
-      "license": "MPL-2.0",
-      "source": "https://crates.io/crates/dwrote/0.11.5",
-      "features": [],
-      "files": [
-        {
-          "name": "MPL-2.0.txt",
-          "source": "https://www.mozilla.org/media/MPL/2.0/index.txt",
-          "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04"
-        }
-      ]
-    },
-    {
       "name": "dyn-clone",
       "version": "1.0.20",
       "license": "MIT OR Apache-2.0",
@@ -2054,25 +2040,6 @@
       ]
     },
     {
-      "name": "float-ord",
-      "version": "0.3.2",
-      "license": "MIT / Apache-2.0",
-      "source": "https://crates.io/crates/float-ord/0.3.2",
-      "features": [],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "0a371b88c0f6a8766cddb6cd7b7dbe37c6645570888fb2b8619b16fd5983e884"
-        }
-      ]
-    },
-    {
       "name": "fnv",
       "version": "1.0.7",
       "license": "Apache-2.0 / MIT",
@@ -2108,28 +2075,6 @@
           "name": "LICENSE",
           "source": "crate",
           "sha256": "b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744"
-        }
-      ]
-    },
-    {
-      "name": "font-kit",
-      "version": "0.14.3",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/font-kit/0.14.3",
-      "features": [
-        "default",
-        "source"
-      ],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         }
       ]
     },
@@ -3233,25 +3178,6 @@
       ]
     },
     {
-      "name": "lazy_static",
-      "version": "1.5.0",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/lazy_static/1.5.0",
-      "features": [],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "0621878e61f0d0fda054bcbe02df75192c28bde1ecc8289cbd86aeba2dd72720"
-        }
-      ]
-    },
-    {
       "name": "libc",
       "version": "0.2.192",
       "license": "MIT OR Apache-2.0",
@@ -3830,39 +3756,6 @@
           "name": "LICENSE-MIT",
           "source": "crate",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
-        }
-      ]
-    },
-    {
-      "name": "pathfinder_geometry",
-      "version": "0.5.1",
-      "license": "MIT/Apache-2.0",
-      "source": "https://crates.io/crates/pathfinder_geometry/0.5.1",
-      "features": [],
-      "files": [
-        {
-          "name": "MIT-standard.txt",
-          "source": "https://spdx.org/licenses/MIT.txt",
-          "sha256": "c3b1b78bc8bd3ea13aa4bc9778442d16560270afa235006d816e5e88cef24db4"
-        }
-      ]
-    },
-    {
-      "name": "pathfinder_simd",
-      "version": "0.5.6",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/pathfinder_simd/0.5.6",
-      "features": [],
-      "files": [
-        {
-          "name": "pathfinder_simd-0.5.6-LICENSE-MIT.txt",
-          "source": "https://raw.githubusercontent.com/servo/pathfinder/6c3c0466f451c5bd2007087728cd168798cd64e8/LICENSE-MIT",
-          "sha256": "0621878e61f0d0fda054bcbe02df75192c28bde1ecc8289cbd86aeba2dd72720"
-        },
-        {
-          "name": "pathfinder_simd-0.5.6-LICENSE-APACHE.txt",
-          "source": "https://raw.githubusercontent.com/servo/pathfinder/6c3c0466f451c5bd2007087728cd168798cd64e8/LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
         }
       ]
     },
@@ -6983,11 +6876,7 @@
       "source": "https://crates.io/crates/winapi/0.3.9",
       "features": [
         "basetsd",
-        "consoleapi",
         "dbghelp",
-        "dwrite",
-        "dwrite_1",
-        "dwrite_3",
         "errhandlingapi",
         "fileapi",
         "handleapi",
@@ -6995,14 +6884,9 @@
         "minwinbase",
         "minwindef",
         "processthreadsapi",
-        "std",
         "synchapi",
-        "sysinfoapi",
-        "unknwnbase",
         "winbase",
-        "wincon",
         "winerror",
-        "winnls",
         "winnt"
       ],
       "files": [
@@ -7445,6 +7329,7 @@
         "Win32_Foundation",
         "Win32_Globalization",
         "Win32_Graphics",
+        "Win32_Graphics_DirectWrite",
         "Win32_Graphics_Dwm",
         "Win32_Graphics_Gdi",
         "Win32_System",
@@ -7539,25 +7424,6 @@
           "name": "LICENSE.md",
           "source": "crate",
           "sha256": "811b4109408f979d6e5ccde421fca051488ae3c18be5e05ce82d6c6e620df26c"
-        }
-      ]
-    },
-    {
-      "name": "wio",
-      "version": "0.2.2",
-      "license": "MIT/Apache-2.0",
-      "source": "https://crates.io/crates/wio/0.2.2",
-      "features": [],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "5b19674a1db628a475850a131956ed49521b744e3dda8f5a94141f9aba681219"
         }
       ]
     },

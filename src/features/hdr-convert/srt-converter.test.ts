@@ -613,8 +613,8 @@ describe("literal ASS text semantics", () => {
     expect(parseSubtitle(shifted.content).captions[0]).toMatchObject({ start: 2000, end: 3000 });
     const usage = collectFontsWithParser(shifted.content, parseAss);
     expect(usage.map((font) => font.key)).toEqual([
-      { family: "Arial", bold: false, italic: false },
-      { family: "Arial", bold: true, italic: false },
+      { family: "Arial", weight: 400, italic: false },
+      { family: "Arial", weight: 700, italic: false },
     ]);
     const plainGlyphs = usage[0]!.codepoints;
     for (const char of "C:\\New{\\fnOther}é🙂") {

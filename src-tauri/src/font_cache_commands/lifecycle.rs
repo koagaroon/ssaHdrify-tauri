@@ -616,7 +616,7 @@ pub(crate) fn clear_all_sources_in_gui_cache_locked(
     Ok(())
 }
 
-/// Look up a (family_name, bold, italic) tuple in the cache. Returns
+/// Look up a (family_name, weight, italic) tuple in the cache. Returns
 /// `Some(FontLookupResult)` matching the existing `find_system_font`
 /// shape (path + index) so the frontend can use one TS type across the
 /// session-DB / cache / system-font tiers; returns `None` when the
@@ -628,7 +628,7 @@ pub(crate) fn clear_all_sources_in_gui_cache_locked(
 /// vs path/index, different int types).
 pub fn lookup_font_family(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<Option<crate::fonts::FontLookupResult>, String> {
     // Shared `validate_font_family` : bounds family
@@ -643,7 +643,7 @@ pub fn lookup_font_family(
         None => return Ok(None),
     };
     let result = cache
-        .lookup_family(&family, bold, italic)
+        .lookup_family(&family, weight, italic)
         .map_err(|e| format!("lookup_family: {e}"))?;
     // Register the cache hit in the in-process provenance set so
     // `subset_font`'s gate accepts the returned

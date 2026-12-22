@@ -1,7 +1,7 @@
 /**
  * Tests for analyzeFonts match-order behavior:
  * a user-supplied local font must win over a system match for the same
- * (family, bold, italic) tuple, and missing fonts must surface with
+ * (family, weight, italic) tuple, and missing fonts must surface with
  * source=null.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -14,12 +14,12 @@ const findSystemFontMock = vi.fn();
 const resolveUserFontMock = vi.fn();
 const lookupFontFamilyMock = vi.fn();
 vi.mock("../../lib/tauri-api", () => ({
-  findSystemFont: (family: string, bold: boolean, italic: boolean) =>
-    findSystemFontMock(family, bold, italic),
-  resolveUserFont: (family: string, bold: boolean, italic: boolean) =>
-    resolveUserFontMock(family, bold, italic),
-  lookupFontFamily: (family: string, bold: boolean, italic: boolean) =>
-    lookupFontFamilyMock(family, bold, italic),
+  findSystemFont: (family: string, weight: number, italic: boolean) =>
+    findSystemFontMock(family, weight, italic),
+  resolveUserFont: (family: string, weight: number, italic: boolean) =>
+    resolveUserFontMock(family, weight, italic),
+  lookupFontFamily: (family: string, weight: number, italic: boolean) =>
+    lookupFontFamilyMock(family, weight, italic),
   subsetFont: vi.fn(),
 }));
 
@@ -59,7 +59,7 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Emphasis,Bold text
 
 describe("retained font analysis budget", () => {
   const usage = (codepoints: Set<number>): FontUsage => ({
-    key: { family: "Arial", bold: false, italic: false },
+    key: { family: "Arial", weight: 400, italic: false },
     codepoints,
   });
 
@@ -292,7 +292,7 @@ function makeEntry(family: string, bold: boolean, italic: boolean, path: string)
     path,
     index: 0,
     families: [family],
-    bold,
+    weight: bold ? 700 : 400,
     italic,
     sizeBytes: 1024,
   };
@@ -308,7 +308,7 @@ function makeMultiFamilyEntry(
     path,
     index: 0,
     families,
-    bold,
+    weight: bold ? 700 : 400,
     italic,
     sizeBytes: 1024,
   };
@@ -334,7 +334,7 @@ describe("analyzeFonts — match priority", () => {
     findSystemFontMock.mockResolvedValue({ path: "C:/Windows/Fonts/FZ.ttf", index: 0 });
     const userFontMap = new Map<string, LocalFontEntry>();
     userFontMap.set(
-      userFontKey("FZLanTingHei", false, false),
+      userFontKey("FZLanTingHei", 400, false),
       makeEntry("FZLanTingHei", false, false, "C:/user/Fonts/FZ.ttf")
     );
 
@@ -355,15 +355,16 @@ describe("analyzeFonts — match priority", () => {
     // mock can distinguish which font each invocation is for. The single-
     // value form would pass even if FZLanTingHei resolved through Arial's
     // path (or vice versa).
-    findSystemFontMock.mockImplementation(async (family: string, bold: boolean) => {
+    findSystemFontMock.mockImplementation(async (family: string, weight: number) => {
       if (family === "FZLanTingHei") return { path: "C:/Windows/Fonts/simsun.ttc", index: 0 };
-      if (family === "Arial" && bold) return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
-      throw new Error(`unexpected lookup: ${family} bold=${bold}`);
+      if (family === "Arial" && weight === 700)
+        return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
+      throw new Error(`unexpected lookup: ${family} weight=${weight}`);
     });
     const userFontMap = new Map<string, LocalFontEntry>();
 
     const { infos } = await analyzeFonts(MINIMAL_ASS, userFontMap);
-    const arial = infos.find((i) => i.key.family === "Arial" && i.key.bold);
+    const arial = infos.find((i) => i.key.family === "Arial" && i.key.weight === 700);
     const fz = infos.find((i) => i.key.family === "FZLanTingHei");
 
     expect(arial?.source).toBe("system");
@@ -391,18 +392,19 @@ describe("analyzeFonts — match priority", () => {
   it("distinguishes bold and non-bold variants of the same family", async () => {
     const userFontMap = new Map<string, LocalFontEntry>();
     userFontMap.set(
-      userFontKey("Arial", true, false),
+      userFontKey("Arial", 700, false),
       makeEntry("Arial", true, false, "C:/user/ArialBold.ttf")
     );
     // Regular Arial is not in the user map → must fall back.
-    findSystemFontMock.mockImplementation(async (family: string, bold: boolean) => {
+    findSystemFontMock.mockImplementation(async (family: string, weight: number) => {
       if (family === "FZLanTingHei") return { path: "C:/Windows/Fonts/FZ.ttf", index: 0 };
-      if (family === "Arial" && !bold) return { path: "C:/Windows/Fonts/arial.ttf", index: 0 };
+      if (family === "Arial" && weight === 400)
+        return { path: "C:/Windows/Fonts/arial.ttf", index: 0 };
       throw new Error("Font not found");
     });
 
     const { infos } = await analyzeFonts(MINIMAL_ASS, userFontMap);
-    const arialBold = infos.find((i) => i.key.family === "Arial" && i.key.bold);
+    const arialBold = infos.find((i) => i.key.family === "Arial" && i.key.weight === 700);
     expect(arialBold?.source).toBe("local");
     expect(arialBold?.filePath).toBe("C:/user/ArialBold.ttf");
     // Counter-assertion : the bold-variant key hit
@@ -523,12 +525,12 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Default,{\\fn青鸟华光简粗黑}horizontal
     expect(map.size).toBe(8);
 
     // Every family variant should resolve to the correct face.
-    expect(map.get(userFontKey("HYXuanSong 75S", false, false))?.path).toContain("HYXuanSong75S");
-    expect(map.get(userFontKey("汉仪玄宋", false, false))?.path).toContain("HYXuanSong75S");
-    expect(map.get(userFontKey("青鸟华光简粗黑", false, false))?.path).toContain(
+    expect(map.get(userFontKey("HYXuanSong 75S", 400, false))?.path).toContain("HYXuanSong75S");
+    expect(map.get(userFontKey("汉仪玄宋", 400, false))?.path).toContain("HYXuanSong75S");
+    expect(map.get(userFontKey("青鸟华光简粗黑", 400, false))?.path).toContain(
       "青鸟华光简粗黑.TTF"
     );
-    expect(map.get(userFontKey("JCUH", false, false))?.path).toContain("青鸟华光简粗黑.TTF");
+    expect(map.get(userFontKey("JCUH", 400, false))?.path).toContain("青鸟华光简粗黑.TTF");
   });
 
   it("matches full face aliases without weakening ordinary family style matching", () => {
@@ -537,21 +539,21 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Default,{\\fn青鸟华光简粗黑}horizontal
       index: 2,
       families: ["Dream Han Serif SC", "梦源宋体 SC"],
       faceNames: ["Dream Han Serif SC W22", "DreamHanSerifSC-W22"],
-      bold: true,
+      weight: 700,
       italic: false,
       sizeBytes: 42_000_000,
     };
 
     const map = buildUserFontMap([dreamHanW22]);
 
-    expect(map.get(userFontKey("Dream Han Serif SC W22", false, false))?.path).toBe(
+    expect(map.get(userFontKey("Dream Han Serif SC W22", 0, false))?.path).toBe(
       "D:/example-fonts/DreamHanSerif-W22.ttc"
     );
-    expect(map.get(userFontKey("DreamHanSerifSC-W22", false, true))?.index).toBe(2);
-    expect(map.get(userFontKey("Dream Han Serif SC", true, false))?.path).toBe(
+    expect(map.get(userFontKey("DreamHanSerifSC-W22", 0, false))?.index).toBe(2);
+    expect(map.get(userFontKey("Dream Han Serif SC", 700, false))?.path).toBe(
       "D:/example-fonts/DreamHanSerif-W22.ttc"
     );
-    expect(map.get(userFontKey("Dream Han Serif SC", false, false))).toBeUndefined();
+    expect(map.get(userFontKey("Dream Han Serif SC", 400, false))).toBeUndefined();
   });
 
   it("keeps exact family matches ahead of full-face aliases from other faces", () => {
@@ -559,7 +561,7 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Default,{\\fn青鸟华光简粗黑}horizontal
       path: "D:/example-fonts/ExactSharedSans-Regular.otf",
       index: 0,
       families: ["Shared Sans"],
-      bold: false,
+      weight: 400,
       italic: false,
       sizeBytes: 1_000_000,
     };
@@ -568,17 +570,17 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Default,{\\fn青鸟华光简粗黑}horizontal
       index: 0,
       families: ["Other Sans"],
       faceNames: ["Shared Sans"],
-      bold: true,
+      weight: 700,
       italic: false,
       sizeBytes: 1_000_000,
     };
 
     const map = buildUserFontMap([exactFamily, aliasFace]);
 
-    expect(map.get(userFontKey("Shared Sans", false, false))?.path).toBe(
+    expect(map.get(userFontKey("Shared Sans", 400, false))?.path).toBe(
       "D:/example-fonts/ExactSharedSans-Regular.otf"
     );
-    expect(map.get(userFontKey("Shared Sans", true, true))?.path).toBe(
+    expect(map.get(userFontKey("Shared Sans", 0, false))?.path).toBe(
       "D:/example-fonts/AliasFace-Bold.otf"
     );
   });
@@ -603,14 +605,15 @@ describe("analyzeFonts — useRustUserFonts production path", () => {
       if (family === "FZLanTingHei") return { path: "C:/u/FZ.ttf", index: 0 };
       return null;
     });
-    findSystemFontMock.mockImplementation(async (family: string, bold: boolean) => {
-      if (family === "Arial" && bold) return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
+    findSystemFontMock.mockImplementation(async (family: string, weight: number) => {
+      if (family === "Arial" && weight === 700)
+        return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
       throw new Error("Font not found");
     });
 
     const { infos } = await analyzeFonts(MINIMAL_ASS, null, undefined, true);
     const fz = infos.find((i) => i.key.family === "FZLanTingHei");
-    const arial = infos.find((i) => i.key.family === "Arial" && i.key.bold);
+    const arial = infos.find((i) => i.key.family === "Arial" && i.key.weight === 700);
 
     // Local hit via Rust IPC short-circuits the system call.
     expect(fz?.source).toBe("local");
@@ -625,22 +628,25 @@ describe("analyzeFonts — useRustUserFonts production path", () => {
 
   it("falls through to system when resolveUserFont returns null for every family", async () => {
     resolveUserFontMock.mockResolvedValue(null);
-    findSystemFontMock.mockImplementation(async (family: string, bold: boolean) => {
+    findSystemFontMock.mockImplementation(async (family: string, weight: number) => {
       if (family === "FZLanTingHei") return { path: "C:/Windows/Fonts/simsun.ttc", index: 0 };
-      if (family === "Arial" && bold) return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
+      if (family === "Arial" && weight === 700)
+        return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
       throw new Error("Font not found");
     });
 
     const { infos } = await analyzeFonts(MINIMAL_ASS, null, undefined, true);
     expect(infos.find((i) => i.key.family === "FZLanTingHei")?.source).toBe("system");
-    expect(infos.find((i) => i.key.family === "Arial" && i.key.bold)?.source).toBe("system");
-    // resolveUserFont was consulted for every distinct (family, bold, italic).
+    expect(infos.find((i) => i.key.family === "Arial" && i.key.weight === 700)?.source).toBe(
+      "system"
+    );
+    // resolveUserFont was consulted for every distinct (family, weight, italic).
     // Pin BOTH the count AND which arguments — a regression that called
     // FZLanTingHei twice and Arial zero times would still satisfy a
     // count-only assertion.
     expect(resolveUserFontMock.mock.calls.length).toBe(2);
-    expect(resolveUserFontMock).toHaveBeenCalledWith("FZLanTingHei", false, false);
-    expect(resolveUserFontMock).toHaveBeenCalledWith("Arial", true, false);
+    expect(resolveUserFontMock).toHaveBeenCalledWith("FZLanTingHei", 400, false);
+    expect(resolveUserFontMock).toHaveBeenCalledWith("Arial", 700, false);
   });
 
   it("contains a rejected local lookup to that font and continues analyzing later fonts", async () => {
@@ -651,14 +657,15 @@ describe("analyzeFonts — useRustUserFonts production path", () => {
       return null;
     });
     lookupFontFamilyMock.mockResolvedValue({ path: "C:/cache/should-not-win.ttf", index: 0 });
-    findSystemFontMock.mockImplementation(async (family: string, bold: boolean) => {
-      if (family === "Arial" && bold) return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
+    findSystemFontMock.mockImplementation(async (family: string, weight: number) => {
+      if (family === "Arial" && weight === 700)
+        return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
       throw new Error("Font not found");
     });
 
     const { infos } = await analyzeFonts(MINIMAL_ASS, null, undefined, true);
     const fz = infos.find((i) => i.key.family === "FZLanTingHei");
-    const arial = infos.find((i) => i.key.family === "Arial" && i.key.bold);
+    const arial = infos.find((i) => i.key.family === "Arial" && i.key.weight === 700);
 
     expect(infos).toHaveLength(2);
     expect(fz).toMatchObject({
@@ -694,15 +701,15 @@ describe("analyzeFonts — useRustUserFonts production path", () => {
     // masking a regression where userFontMap accidentally
     // short-circuited Arial too. With scoped mocks the Arial
     // counter-assertion below pins source="system".
-    resolveUserFontMock.mockImplementation((family: string, bold: boolean, italic: boolean) => {
-      if (family === "FZLanTingHei" && !bold && !italic) {
+    resolveUserFontMock.mockImplementation((family: string, weight: number, italic: boolean) => {
+      if (family === "FZLanTingHei" && weight === 400 && !italic) {
         return Promise.resolve({ path: "C:/rust-side/FZ.ttf", index: 0 });
       }
       return Promise.resolve(null);
     });
     const userFontMap = new Map<string, LocalFontEntry>();
     userFontMap.set(
-      userFontKey("FZLanTingHei", false, false),
+      userFontKey("FZLanTingHei", 400, false),
       makeEntry("FZLanTingHei", false, false, "C:/user-map/FZ.ttf")
     );
 
@@ -734,20 +741,21 @@ describe("analyzeFonts — useRustUserFonts production path", () => {
   // or dropped the cache tier entirely would still pass every existing test.
   it("resolves via persistent cache when session DB misses but cache hits", async () => {
     resolveUserFontMock.mockResolvedValue(null);
-    lookupFontFamilyMock.mockImplementation(async (family: string, bold: boolean) => {
-      if (family === "FZLanTingHei" && !bold) {
+    lookupFontFamilyMock.mockImplementation(async (family: string, weight: number) => {
+      if (family === "FZLanTingHei" && weight === 400) {
         return { path: "C:/cache/FZ.ttf", index: 0 };
       }
       return null;
     });
-    findSystemFontMock.mockImplementation(async (family: string, bold: boolean) => {
-      if (family === "Arial" && bold) return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
+    findSystemFontMock.mockImplementation(async (family: string, weight: number) => {
+      if (family === "Arial" && weight === 700)
+        return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
       throw new Error("Font not found");
     });
 
     const { infos } = await analyzeFonts(MINIMAL_ASS, null, undefined, true);
     const fz = infos.find((i) => i.key.family === "FZLanTingHei");
-    const arial = infos.find((i) => i.key.family === "Arial" && i.key.bold);
+    const arial = infos.find((i) => i.key.family === "Arial" && i.key.weight === 700);
 
     // Cache hit: source labeled "cache" (NOT "local" — that's the session
     // DB tier — and NOT "system"). filePath comes from the cache row.
@@ -766,15 +774,17 @@ describe("analyzeFonts — useRustUserFonts production path", () => {
   it("falls through to system fonts when persistent cache lookup rejects", async () => {
     resolveUserFontMock.mockResolvedValue(null);
     lookupFontFamilyMock.mockRejectedValue(new Error("corrupt cache"));
-    findSystemFontMock.mockImplementation(async (family: string, bold: boolean) => {
-      if (family === "FZLanTingHei" && !bold) return { path: "C:/Windows/Fonts/FZ.ttf", index: 0 };
-      if (family === "Arial" && bold) return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
+    findSystemFontMock.mockImplementation(async (family: string, weight: number) => {
+      if (family === "FZLanTingHei" && weight === 400)
+        return { path: "C:/Windows/Fonts/FZ.ttf", index: 0 };
+      if (family === "Arial" && weight === 700)
+        return { path: "C:/Windows/Fonts/arialbd.ttf", index: 0 };
       throw new Error("Font not found");
     });
 
     const { infos } = await analyzeFonts(MINIMAL_ASS, null, undefined, true);
     const fz = infos.find((i) => i.key.family === "FZLanTingHei");
-    const arial = infos.find((i) => i.key.family === "Arial" && i.key.bold);
+    const arial = infos.find((i) => i.key.family === "Arial" && i.key.weight === 700);
 
     expect(fz?.source).toBe("system");
     expect(fz?.filePath).toBe("C:/Windows/Fonts/FZ.ttf");
@@ -785,34 +795,23 @@ describe("analyzeFonts — useRustUserFonts production path", () => {
 
 describe("userFontKey", () => {
   it("lowercases family for case-insensitive matching", () => {
-    expect(userFontKey("Arial", false, false)).toBe(userFontKey("ARIAL", false, false));
-    expect(userFontKey("Arial", false, false)).toBe(userFontKey("arial", false, false));
+    expect(userFontKey("Arial", 400, false)).toBe(userFontKey("ARIAL", 400, false));
+    expect(userFontKey("Arial", 400, false)).toBe(userFontKey("arial", 400, false));
   });
 
   it("encodes bold and italic flags distinctly", () => {
-    const plain = userFontKey("Arial", false, false);
-    const bold = userFontKey("Arial", true, false);
-    const italic = userFontKey("Arial", false, true);
-    const both = userFontKey("Arial", true, true);
+    const plain = userFontKey("Arial", 400, false);
+    const bold = userFontKey("Arial", 700, false);
+    const italic = userFontKey("Arial", 400, true);
+    const both = userFontKey("Arial", 700, true);
     expect(new Set([plain, bold, italic, both]).size).toBe(4);
   });
 
-  it("pins exact byte shape of bold/italic flag positions", () => {
-    // Distinctness via Set size alone isn't enough — a refactor that
-    // swapped bold and italic positions (or used a different
-    // separator) would still keep the 4 keys distinct but
-    // would break the cross-layer pin with the Rust side's
-    // `user_font_key` which uses `family|0|0`-shape encoding. The
-    // exact-shape assertions below catch position swaps + separator
-    // drift in one test. Aligned with the Rust counterpart at
-    // `fonts.rs::user_font_key_separator_pin` (which pins
-    // `arial\u{001F}0\u{001F}0`).
-    // Separator is U+001F (Unit Separator), matching the Rust side's
-    // exact-shape pin at `fonts.rs::user_font_key_separator_pin`.
-    expect(userFontKey("Arial", false, false)).toBe("arial\u001f0\u001f0");
-    expect(userFontKey("Arial", true, false)).toBe("arial\u001f1\u001f0");
-    expect(userFontKey("Arial", false, true)).toBe("arial\u001f0\u001f1");
-    expect(userFontKey("Arial", true, true)).toBe("arial\u001f1\u001f1");
+  it("encodes weight and italic style with the same separator as the Rust index", () => {
+    expect(userFontKey("Arial", 400, false)).toBe("arial\u001f400\u001f0");
+    expect(userFontKey("Arial", 700, false)).toBe("arial\u001f700\u001f0");
+    expect(userFontKey("Arial", 400, true)).toBe("arial\u001f400\u001f1");
+    expect(userFontKey("Arial", 700, true)).toBe("arial\u001f700\u001f1");
   });
 });
 
@@ -862,7 +861,7 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Alt,你好
 
   function makeInfo(family: string, filePath: string, fontIndex: number): FontInfo {
     return {
-      key: { family, bold: false, italic: false },
+      key: { family, weight: 400, italic: false },
       glyphCount: 5,
       filePath,
       fontIndex,
@@ -872,7 +871,7 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Alt,你好
   }
   function makeUsage(family: string, codepoints: number[]): FontUsage {
     return {
-      key: { family, bold: false, italic: false },
+      key: { family, weight: 400, italic: false },
       codepoints: new Set(codepoints),
     };
   }
@@ -963,7 +962,7 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Alt,你好
     // picks); must NOT dedup. The dedup key includes bold/italic so
     // a future style refactor can't silently merge them.
     const plain: FontInfo = {
-      key: { family: "Microsoft YaHei", bold: false, italic: false },
+      key: { family: "Microsoft YaHei", weight: 400, italic: false },
       glyphCount: 1,
       filePath: "C:/Windows/Fonts/msyh.ttc",
       fontIndex: 0,
@@ -971,7 +970,7 @@ Dialogue: 0,0:00:05.00,0:00:10.00,Alt,你好
       source: "local",
     };
     const bold: FontInfo = {
-      key: { family: "Microsoft YaHei", bold: true, italic: false },
+      key: { family: "Microsoft YaHei", weight: 700, italic: false },
       glyphCount: 1,
       filePath: "C:/Windows/Fonts/msyh.ttc",
       fontIndex: 0,
@@ -1064,7 +1063,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,Hello
 
   function makeInfoCap(family: string, filePath: string, fontIndex: number): FontInfo {
     return {
-      key: { family, bold: false, italic: false },
+      key: { family, weight: 400, italic: false },
       glyphCount: 5,
       filePath,
       fontIndex,
@@ -1179,7 +1178,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,Hello
 
 describe("aggregateFonts — cross-file union + cap", () => {
   function makeAnalysis(family: string, codepoints: Iterable<number>): FileAnalysis {
-    const key: FontKey = { family, bold: false, italic: false };
+    const key: FontKey = { family, weight: 400, italic: false };
     const cps = new Set(codepoints);
     const info: FontInfo = {
       key,
@@ -1218,7 +1217,7 @@ describe("aggregateFonts — cross-file union + cap", () => {
     // aggregateFonts only iterates FontUsage.codepoints. A lazy Set-shaped
     // iterable avoids allocating a second million-entry input Set alongside
     // the one aggregateFonts necessarily builds for its result.
-    const key: FontKey = { family: "Arial", bold: false, italic: false };
+    const key: FontKey = { family: "Arial", weight: 400, italic: false };
     const lazyCodepoints = {
       size: MAX_AGGREGATE_CODEPOINTS_PER_KEY + 1,
       *[Symbol.iterator](): Generator<number> {
@@ -1255,9 +1254,9 @@ describe("aggregateFonts — cross-file union + cap", () => {
 describe("buildFontFileName & analyzeFonts/embedFonts hardening", () => {
   it("disambiguates mixed CJK + ASCII family names while keeping pure ASCII clean", async () => {
     const { buildFontFileName } = await import("./font-embedder");
-    expect(buildFontFileName({ family: "Arial", bold: false, italic: false })).toBe("arial.ttf");
-    const cnHei = buildFontFileName({ family: "思源黑体 CN", bold: false, italic: false });
-    const cnSong = buildFontFileName({ family: "思源宋体 CN", bold: false, italic: false });
+    expect(buildFontFileName({ family: "Arial", weight: 400, italic: false })).toBe("arial.ttf");
+    const cnHei = buildFontFileName({ family: "思源黑体 CN", weight: 400, italic: false });
+    const cnSong = buildFontFileName({ family: "思源宋体 CN", weight: 400, italic: false });
     expect(cnHei).toMatch(/^cn_[0-9a-f]{8}\.ttf$/);
     expect(cnSong).toMatch(/^cn_[0-9a-f]{8}\.ttf$/);
     expect(cnHei).not.toBe(cnSong);
@@ -1280,7 +1279,7 @@ describe("buildFontFileName & analyzeFonts/embedFonts hardening", () => {
     subsetFontMock.mockReset();
 
     const info: FontInfo = {
-      key: { family: "Arial", bold: false, italic: false },
+      key: { family: "Arial", weight: 400, italic: false },
       glyphCount: 1,
       filePath: "C:/Windows/Fonts/arial.ttf",
       fontIndex: 0,

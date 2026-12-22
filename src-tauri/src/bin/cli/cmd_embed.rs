@@ -31,7 +31,7 @@ pub(super) struct ResolvedEmbedFont {
     pub(super) font_name: String,
     pub(super) path: String,
     pub(super) index: u32,
-    pub(super) bold: bool,
+    pub(super) weight: u16,
     pub(super) italic: bool,
     pub(super) codepoints: Vec<u32>,
 }
@@ -435,7 +435,7 @@ pub(super) fn set_subset_check_for_resolved_font(
             && requested_name == font.font_name
             && diagnostic.path.as_deref() == Some(font.path.as_str())
             && diagnostic.index == Some(font.index)
-            && diagnostic.bold == font.bold
+            && diagnostic.weight == font.weight
             && diagnostic.italic == font.italic
     }) {
         diagnostic.subset_check = Some(check);
@@ -890,7 +890,7 @@ pub(super) fn resolve_embed_fonts(
             font_name: font.font_name.clone(),
             path,
             index,
-            bold: font.bold,
+            weight: font.weight,
             italic: font.italic,
             codepoints: font.codepoints.clone(),
         });
@@ -946,7 +946,7 @@ pub(super) fn apply_effective_embedded_font_names(
                     && diagnostic.embedded_font_name == alias.font_name
                     && diagnostic.path.as_deref() == Some(alias.path.as_str())
                     && diagnostic.index == Some(alias.index)
-                    && diagnostic.bold == alias.bold
+                    && diagnostic.weight == alias.weight
                     && diagnostic.italic == alias.italic
             }) {
                 diagnostic.mark_effective_embedded_font_name(effective_name);
@@ -964,7 +964,7 @@ pub(super) fn apply_effective_embedded_font_names(
 /// to non-zero. With `--fail-fast` on top, the batch also
 /// short-circuits at the per-file boundary.
 ///
-/// Dedup by resolved `(path, index, bold, italic)` face/style tuple:
+/// Dedup by resolved `(path, index, weight, italic)` face/style tuple:
 /// family aliases that
 /// resolve to the same face (e.g., the English `Microsoft YaHei`
 /// and Chinese `微软雅黑` both pointing at `msyh.ttc` face 0)
@@ -978,7 +978,7 @@ pub(super) fn apply_effective_embedded_font_names(
 /// without routing through `embedFonts()`.
 /// Output of `group_resolved_fonts_by_face`: one entry per unique
 /// resolved face. `aliases` holds every ResolvedEmbedFont that
-/// resolved to this `(path, index, bold, italic)` tuple (in insertion order, so
+/// resolved to this `(path, index, weight, italic)` tuple (in insertion order, so
 /// `aliases[0]` is the first-seen alias and serves as the dedup
 /// template — its `font_name` drives the eventual `[Fonts]` entry
 /// filename in the dedup-happy path). `labels` is the deduplicated
@@ -1032,7 +1032,7 @@ impl<'a> ResolvedFaceGroup<'a> {
     }
 }
 
-/// Group resolved fonts by `(path, index, bold, italic)` so family
+/// Group resolved fonts by `(path, index, weight, italic)` so family
 /// aliases that resolve to the same underlying face/style produce one subset call
 /// instead of N byte-identical ones. Pure helper extracted for
 /// unit-test access; see the test module for boundary coverage
@@ -1045,11 +1045,11 @@ impl<'a> ResolvedFaceGroup<'a> {
 /// when investigating embed differences across versions.
 pub(super) fn group_resolved_fonts_by_face(
     fonts: &[ResolvedEmbedFont],
-) -> std::collections::BTreeMap<(String, u32, bool, bool), ResolvedFaceGroup<'_>> {
-    let mut face_groups: std::collections::BTreeMap<(String, u32, bool, bool), ResolvedFaceGroup> =
+) -> std::collections::BTreeMap<(String, u32, u16, bool), ResolvedFaceGroup<'_>> {
+    let mut face_groups: std::collections::BTreeMap<(String, u32, u16, bool), ResolvedFaceGroup> =
         std::collections::BTreeMap::new();
     for font in fonts {
-        let key = (font.path.clone(), font.index, font.bold, font.italic);
+        let key = (font.path.clone(), font.index, font.weight, font.italic);
         match face_groups.get_mut(&key) {
             Some(group) => {
                 group.aliases.push(font);
@@ -1225,7 +1225,7 @@ pub(super) fn resolve_embed_font(
     // Lookup tier 1: session DB populated by explicit font sources for THIS run
     // (Situation A's explicit "merge in these dirs" inputs).
     if use_user_fonts {
-        match app_lib::fonts::resolve_user_font(font.family.clone(), font.bold, font.italic) {
+        match app_lib::fonts::resolve_user_font(font.family.clone(), font.weight, font.italic) {
             Ok(Some(found)) => {
                 diagnostic.add_tier(
                     FontResolveTier::Local,
@@ -1287,7 +1287,7 @@ pub(super) fn resolve_embed_font(
     // when the cache file doesn't exist, or when drift detection
     // fell us back to no-cache for this run.
     if let Some(c) = cache {
-        match c.lookup_family(&font.family, font.bold, font.italic) {
+        match c.lookup_family(&font.family, font.weight, font.italic) {
             Ok(Some(result)) => {
                 // Register the cache hit in the in-process provenance
                 // set so subset_font's gate accepts the returned path.
@@ -1411,7 +1411,7 @@ pub(super) fn resolve_embed_font(
         };
     }
 
-    match app_lib::fonts::find_system_font(font.family.clone(), font.bold, font.italic) {
+    match app_lib::fonts::find_system_font(font.family.clone(), font.weight, font.italic) {
         Ok(found) => {
             diagnostic.add_tier(
                 FontResolveTier::System,

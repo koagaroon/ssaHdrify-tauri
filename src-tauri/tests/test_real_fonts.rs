@@ -346,7 +346,7 @@ fn assert_dream_han_ttc_embeds_as_named_single_face_subset(output: &Path) {
 fn lookup_first(cache: &FontCache, families: &[&str]) -> Option<String> {
     families
         .iter()
-        .find_map(|family| match cache.lookup_family(family, false, false) {
+        .find_map(|family| match cache.lookup_family(family, 400, false) {
             Ok(Some(found)) => {
                 eprintln!(
                     "resolved {family} via cache: {}#{}",

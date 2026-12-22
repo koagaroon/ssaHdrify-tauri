@@ -139,7 +139,7 @@ function computeCoverage(
   let covered = 0;
   const missing: string[] = [];
   for (const u of usages) {
-    const k = userFontKey(u.key.family, u.key.bold, u.key.italic);
+    const k = userFontKey(u.key.family, u.key.weight, u.key.italic);
     if (localCoveredKeys.has(k)) {
       covered += 1;
     } else {

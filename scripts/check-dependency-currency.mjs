@@ -99,6 +99,12 @@ const typescriptTargets = [
 
 /** @type {Record<string, {mode: "manual" | "hold-line", reason: string, reviewedVersions?: string[]}>} */
 const cargoPolicies = {
+  windows: {
+    mode: /** @type {const} */ ("manual"),
+    reason:
+      "Use the Windows bindings shared by Tauri and WebView2. Recheck DirectWrite and the desktop stack together before adding a second incompatible windows-core.",
+    reviewedVersions: ["0.101.0"],
+  },
   deno_core: {
     mode: /** @type {const} */ ("manual"),
     reason:

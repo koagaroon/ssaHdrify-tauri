@@ -182,6 +182,7 @@ pub(super) struct FontDiagnostic {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) requested_embedded_font_name: Option<String>,
     pub(super) bold: bool,
+    pub(super) weight: u16,
     pub(super) italic: bool,
     pub(super) glyph_count: usize,
     pub(super) result: FontResolutionResult,
@@ -313,7 +314,8 @@ impl FontDiagnostic {
             family: font.family.clone(),
             embedded_font_name: font.font_name.clone(),
             requested_embedded_font_name: None,
-            bold: font.bold,
+            bold: font.weight >= 600,
+            weight: font.weight,
             italic: font.italic,
             glyph_count: font.glyph_count,
             result: FontResolutionResult::Missing,

@@ -166,7 +166,7 @@ describe("locked native notice coverage", () => {
     for (const expected of [
       "deno_core 0.414.0",
       "v8 158.1.0",
-      "dwrote 0.11.5",
+      "windows 0.62.2",
       "regex-syntax 0.8.11",
       "src/unicode_tables/LICENSE-UNICODE",
       "skera 0.10.0",

@@ -345,7 +345,7 @@ impl FontCache {
                 .prepare(
                     "INSERT OR IGNORE INTO cached_family_keys(\
                         source_root, scope, font_path, face_index, family_name, \
-                        family_name_key, key_kind, bold, italic\
+                        family_name_key, key_kind, weight, italic\
                      ) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 )
                 .map_err(|e| CacheError::Io(format!("prepare family-key insert: {e}")))?;
@@ -372,7 +372,7 @@ impl FontCache {
                             key.family_name,
                             family_lookup_key(&key.family_name),
                             KEY_KIND_FAMILY,
-                            i32::from(key.bold),
+                            key.weight,
                             i32::from(key.italic),
                         ])
                         .map_err(|e| CacheError::Io(format!("insert family key: {e}")))?;
@@ -548,7 +548,7 @@ impl FontCache {
         Ok(report)
     }
 
-    /// Look up a font face by family name + bold/italic flags. Returns
+    /// Look up a font face by family name + weight and italic style. Returns
     /// `Some(FontLookupResult { font_path, face_index })` for the
     /// preferred match, or `None` if no font in the cache advertises the
     /// requested family + style combination.
@@ -556,7 +556,7 @@ impl FontCache {
     /// Match semantics: NFC-normalize + full Unicode lowercase via
     /// `family_lookup_key` on BOTH the query (here) and the storage
     /// path (`replace_source`). Exact family-name rows must match
-    /// bold/italic exactly; full-face/PostScript alias rows are
+    /// italic style and weight class, preferring the closest weight; full-face/PostScript alias rows are
     /// style-insensitive because the alias already names a concrete
     /// face. Exact family rows sort before alias rows so an alias can
     /// never override a true family/style hit. Mirrors the session
@@ -582,9 +582,14 @@ impl FontCache {
     pub fn lookup_family(
         &self,
         family_name: &str,
-        bold: bool,
+        weight: u16,
         italic: bool,
     ) -> Result<Option<FontLookupResult>, CacheError> {
+        if !(1..=1000).contains(&weight) {
+            return Err(CacheError::Io(
+                "Font weight must be between 1 and 1000".into(),
+            ));
+        }
         let lookup_key = family_lookup_key(family_name);
         let mut statement = self
             .conn
@@ -596,7 +601,7 @@ impl FontCache {
             .query(params![
                 lookup_key,
                 KEY_KIND_FAMILY,
-                i32::from(bold),
+                weight,
                 i32::from(italic),
                 KEY_KIND_FACE_ALIAS,
                 candidate_limit,
@@ -649,6 +654,10 @@ impl FontCache {
                 Ok(()) => {
                     warn_skipped_cache_candidates(skipped);
                     return Ok(Some(FontLookupResult {
+                        stamp: crate::fonts::FontStamp {
+                            size: file_size as u64,
+                            modified_ns: file_mtime,
+                        },
                         font_path,
                         face_index,
                     }));
@@ -971,10 +980,10 @@ CREATE TABLE cached_family_keys (
     family_name       TEXT NOT NULL,
     family_name_key   TEXT NOT NULL,
     key_kind          INTEGER NOT NULL CHECK(key_kind IN (0, 1)),
-    bold              INTEGER NOT NULL,
+    weight            INTEGER NOT NULL,
     italic            INTEGER NOT NULL,
     PRIMARY KEY (
-        source_root, scope, family_name_key, key_kind, bold, italic,
+        source_root, scope, family_name_key, key_kind, weight, italic,
         font_path, face_index
     ),
     FOREIGN KEY (source_root, scope, font_path, face_index)
@@ -982,7 +991,7 @@ CREATE TABLE cached_family_keys (
         ON DELETE CASCADE
 );
 CREATE INDEX idx_cached_family_lookup ON cached_family_keys(
-    family_name_key, key_kind, bold, italic,
+    family_name_key, key_kind, weight, italic,
     source_root, scope, font_path, face_index
 );
 CREATE TABLE cache_meta (

@@ -714,7 +714,7 @@ fn non_font_warnings_do_not_suggest_strict_embed_policy() {
 fn qa_usage(label: &str) -> engine::FontEmbedUsage {
     engine::FontEmbedUsage {
         family: label.to_string(),
-        bold: false,
+        weight: 400,
         italic: false,
         label: label.to_string(),
         font_name: format!("{label}.ttf"),
@@ -824,7 +824,7 @@ fn resolve_embed_fonts_drops_diagnostics_when_not_requested() {
     };
     let usage = engine::FontEmbedUsage {
         family: "Definitely Missing".to_string(),
-        bold: false,
+        weight: 400,
         italic: false,
         label: "Definitely Missing".to_string(),
         font_name: "Definitely Missing".to_string(),
@@ -1284,7 +1284,7 @@ fn cli_font_db_temp_dir_is_create_only_and_cleanup_is_narrow() {
     drop(guard);
 
     assert!(!dir.exists());
-    let result = app_lib::fonts::resolve_user_font("Arial".to_string(), false, false);
+    let result = app_lib::fonts::resolve_user_font("Arial".to_string(), 400, false);
     let Err(error) = result else {
         panic!("dropped CLI temp DB guard should clear the global DB path");
     };
@@ -1640,7 +1640,7 @@ fn make_resolved_with_font_name(
         font_name: font_name.to_string(),
         path: path.to_string(),
         index,
-        bold: false,
+        weight: 400,
         italic: false,
         codepoints: codepoints.to_vec(),
     }
@@ -1659,7 +1659,7 @@ fn make_resolved_with_style(
         font_name: format!("{label}.ttf"),
         path: path.to_string(),
         index,
-        bold,
+        weight: if bold { 700 } else { 400 },
         italic,
         codepoints: codepoints.to_vec(),
     }
@@ -1672,7 +1672,7 @@ fn make_resolved(label: &str, path: &str, index: u32, codepoints: &[u32]) -> Res
 fn diagnostic_for_resolved(font: &ResolvedEmbedFont) -> FontDiagnostic {
     let usage = engine::FontEmbedUsage {
         family: font.label.clone(),
-        bold: font.bold,
+        weight: font.weight,
         italic: font.italic,
         label: font.label.clone(),
         font_name: font.font_name.clone(),
@@ -1903,13 +1903,13 @@ fn group_resolved_fonts_keeps_style_flags_distinct_on_same_face() {
         3,
         "same path/index with different ASS style flags must not dedup"
     );
-    let styles: std::collections::BTreeSet<(bool, bool)> = groups
+    let styles: std::collections::BTreeSet<(u16, bool)> = groups
         .keys()
-        .map(|(_, _, bold, italic)| (*bold, *italic))
+        .map(|(_, _, weight, italic)| (*weight, *italic))
         .collect();
     assert_eq!(
         styles,
-        [(false, false), (true, false), (false, true)]
+        [(400, false), (700, false), (400, true)]
             .into_iter()
             .collect()
     );
@@ -1974,7 +1974,7 @@ fn make_resolved_range(label: &str, path: &str, start: u32, count: u32) -> Resol
         font_name: format!("{label}.ttf"),
         path: path.to_string(),
         index: 0,
-        bold: false,
+        weight: 400,
         italic: false,
         codepoints,
     }

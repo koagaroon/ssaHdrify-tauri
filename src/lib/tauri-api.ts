@@ -352,10 +352,10 @@ export interface FontLookupResult {
 /** Find a system font file by family name and style. Returns path + face index. */
 export async function findSystemFont(
   family: string,
-  bold: boolean,
+  weight: number,
   italic: boolean
 ): Promise<FontLookupResult> {
-  return invoke<FontLookupResult>("find_system_font", { family, bold, italic });
+  return invoke<FontLookupResult>("find_system_font", { family, weight, italic });
 }
 
 /** Subset a font file to only include the specified codepoints.
@@ -393,8 +393,8 @@ export interface LocalFontEntry {
   faceNames?: string[];
   /** Rust serde field name; kept for legacy direct IPC/test callers. */
   face_names?: string[];
-  /** True when OS/2 weight >= 600 */
-  bold: boolean;
+  /** OpenType numeric weight */
+  weight: number;
   /** True for Italic/Oblique styles */
   italic: boolean;
   /** File size in bytes (same value repeated across faces of one TTC) */
@@ -530,10 +530,10 @@ export async function cancelFontScan(scanId: number): Promise<void> {
 
 export async function resolveUserFont(
   family: string,
-  bold: boolean,
+  weight: number,
   italic: boolean
 ): Promise<FontLookupResult | null> {
-  return invoke<FontLookupResult | null>("resolve_user_font", { family, bold, italic });
+  return invoke<FontLookupResult | null>("resolve_user_font", { family, weight, italic });
 }
 
 /** Remove a font source. Rust owns the source kind, root, and scope, so the
@@ -622,15 +622,15 @@ export async function clearFontCache(): Promise<void> {
   await invoke("clear_font_cache");
 }
 
-/** Look up a (family, bold, italic) tuple in the cache. Returns null when
+/** Look up a (family, weight, italic) tuple in the cache. Returns null when
  *  not found OR when the cache is unavailable — the embed pipeline treats
  *  both the same (fall through to the next resolution tier). */
 export async function lookupFontFamily(
   family: string,
-  bold: boolean,
+  weight: number,
   italic: boolean
 ): Promise<FontLookupResult | null> {
-  return invoke<FontLookupResult | null>("lookup_font_family", { family, bold, italic });
+  return invoke<FontLookupResult | null>("lookup_font_family", { family, weight, italic });
 }
 
 /** Shared streaming-invoke wrapper for both scan commands. Constructs a
