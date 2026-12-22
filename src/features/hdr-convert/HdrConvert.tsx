@@ -1,6 +1,6 @@
 import { parseAssColor, formatAssColor } from "./ass-processor";
 import { OUTPUT_PRESETS } from "./output-naming";
-import { MIN_BRIGHTNESS, MAX_BRIGHTNESS, type Eotf } from "./color-engine";
+import { MIN_BRIGHTNESS, type Eotf } from "./color-engine";
 import NumberInput from "../../lib/NumberInput";
 import NitViz from "./NitViz";
 import { type HdrFpsMode } from "./hdr-style-ui-state";
@@ -36,6 +36,7 @@ export default function HdrConvert() {
     setEotf,
     brightness,
     brightnessText,
+    maxBrightness,
     brightnessInvalid,
     handleBrightnessChange,
     handleBrightnessFromNits,
@@ -199,19 +200,34 @@ export default function HdrConvert() {
             value={brightnessText}
             onChange={handleBrightnessChange}
             min={MIN_BRIGHTNESS}
-            max={MAX_BRIGHTNESS}
+            max={maxBrightness}
+            ariaDescribedBy="hdr-brightness-hint"
             disabled={processing}
             invalid={brightnessInvalid}
             className="w-36"
           />
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            {eotf === "PQ" ? t("brightness_hint_pq") : t("brightness_hint_hlg")}
+          <p
+            id="hdr-brightness-hint"
+            className="text-xs"
+            aria-live="polite"
+            style={{ color: brightnessInvalid ? "var(--text-primary)" : "var(--text-muted)" }}
+          >
+            {brightnessInvalid
+              ? t("msg_invalid_brightness", MIN_BRIGHTNESS, maxBrightness)
+              : eotf === "PQ"
+                ? t("brightness_hint_pq")
+                : t("brightness_hint_hlg")}
           </p>
         </div>
       </div>
 
       {/* ── Brightness visualization (neutral slider + standard presets) ── */}
-      <NitViz value={brightness} onChange={handleBrightnessFromNits} disabled={processing} />
+      <NitViz
+        value={brightnessInvalid ? null : brightness}
+        max={maxBrightness}
+        onChange={handleBrightnessFromNits}
+        disabled={processing}
+      />
 
       {/* Output Template */}
       <div className="space-y-2">

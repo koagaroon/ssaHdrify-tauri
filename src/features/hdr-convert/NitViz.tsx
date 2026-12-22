@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useI18n } from "../../i18n/useI18n";
-import { MIN_BRIGHTNESS, MAX_BRIGHTNESS } from "./color-engine";
+import { MIN_BRIGHTNESS, MAX_BRIGHTNESS, DEFAULT_BRIGHTNESS } from "./color-engine";
 
 interface NitVizProps {
-  value: number;
+  value: number | null;
+  max: number;
   onChange: (nits: number) => void;
   disabled?: boolean;
 }
@@ -23,7 +24,7 @@ const PRESETS: Preset[] = [
 ];
 
 /**
- * Maps [MIN_BRIGHTNESS, MAX_BRIGHTNESS] onto 0-100% using a log10 curve —
+ * Maps [MIN_BRIGHTNESS, curve peak] onto 0-100% using a log10 curve —
  * low values (100, 203) get more screen real estate than high ones (4000,
  * 10000), matching how human brightness perception actually scales.
  *
@@ -33,23 +34,21 @@ const PRESETS: Preset[] = [
  * previous form was a special case that would drift if the constant moved.
  */
 const LOG_MIN = Math.log10(MIN_BRIGHTNESS);
-const LOG_MAX = Math.log10(MAX_BRIGHTNESS);
-const LOG_RANGE = LOG_MAX - LOG_MIN;
-function nitsToPct(nits: number): number {
-  const clamped = Math.min(MAX_BRIGHTNESS, Math.max(MIN_BRIGHTNESS, nits));
-  return ((Math.log10(clamped) - LOG_MIN) / LOG_RANGE) * 100;
+function nitsToPct(nits: number, max: number): number {
+  const clamped = Math.min(max, Math.max(MIN_BRIGHTNESS, nits));
+  return ((Math.log10(clamped) - LOG_MIN) / (Math.log10(max) - LOG_MIN)) * 100;
 }
 
-function pctToNits(pct: number): number {
+function pctToNits(pct: number, max: number): number {
   const p = Math.min(1, Math.max(0, pct));
-  return Math.round(Math.pow(10, LOG_MIN + p * LOG_RANGE));
+  return Math.round(Math.pow(10, LOG_MIN + p * (Math.log10(max) - LOG_MIN)));
 }
 
-export default function NitViz({ value, onChange, disabled = false }: NitVizProps) {
+export default function NitViz({ value, max, onChange, disabled = false }: NitVizProps) {
   const { t } = useI18n();
   const trackRef = useRef<HTMLDivElement>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
-  const markerPct = nitsToPct(value);
+  const markerPct = value === null ? 0 : nitsToPct(value, max);
 
   const setFromClientX = useCallback(
     (clientX: number) => {
@@ -58,9 +57,9 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0) return; // pre-layout or collapsed — ignore
       const pct = (clientX - rect.left) / rect.width;
-      onChange(pctToNits(pct));
+      onChange(pctToNits(pct, max));
     },
-    [onChange]
+    [onChange, max]
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -112,7 +111,7 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
 
   useEffect(() => {
     return () => dragCleanupRef.current?.();
-  }, []);
+  }, [max]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -133,17 +132,18 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
       return;
     } else if (e.key === "End") {
       e.preventDefault();
-      onChange(MAX_BRIGHTNESS);
+      onChange(max);
       return;
     } else {
       return;
     }
     e.preventDefault();
-    let next = pctToNits((nitsToPct(value) + dir * pctStep) / 100);
+    const current = value ?? DEFAULT_BRIGHTNESS;
+    let next = pctToNits((nitsToPct(current, max) + dir * pctStep) / 100, max);
     // pctToNits rounds to integer nits; near MIN a small log step can round
     // back to the current value and stall. Guarantee at least a 1-nit move.
-    if (next === value) {
-      next = Math.min(MAX_BRIGHTNESS, Math.max(MIN_BRIGHTNESS, value + dir));
+    if (next === current) {
+      next = Math.min(max, Math.max(MIN_BRIGHTNESS, current + dir));
     }
     onChange(next);
   };
@@ -153,7 +153,7 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
       <div className="nit-head">
         <span className="nit-head-label">{t("nit_target")}</span>
         <span className="nit-readout">
-          <span className="v">{value}</span>
+          <span className="v">{value ?? "—"}</span>
           <span className="u">{t("nit_unit")}</span>
         </span>
       </div>
@@ -166,9 +166,13 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
         role="slider"
         tabIndex={disabled ? -1 : 0}
         aria-valuemin={MIN_BRIGHTNESS}
-        aria-valuemax={MAX_BRIGHTNESS}
-        aria-valuenow={value}
-        aria-valuetext={`${value} ${t("nit_unit")}`}
+        aria-valuemax={max}
+        aria-valuenow={value ?? DEFAULT_BRIGHTNESS}
+        aria-valuetext={
+          value === null
+            ? t("msg_invalid_brightness", MIN_BRIGHTNESS, max)
+            : `${value} ${t("nit_unit")}`
+        }
         aria-disabled={disabled}
         aria-label={t("nit_target")}
       >
@@ -180,10 +184,12 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
         {/* markerPct is a numeric percentage clamped from internal slider state — safe by inspection. */}
         {/* eslint-disable-next-line no-restricted-syntax */}
         <div className="nit-fill" style={{ width: `${markerPct}%` }} />
-        {/* eslint-disable-next-line no-restricted-syntax */}
-        <div className="nit-marker" style={{ left: `calc(${markerPct}% - 8px)` }}>
-          <div className="nit-marker-dot" />
-        </div>
+        {value !== null && (
+          // eslint-disable-next-line no-restricted-syntax -- same bounded percentage as the fill
+          <div className="nit-marker" style={{ left: `calc(${markerPct}% - 8px)` }}>
+            <div className="nit-marker-dot" />
+          </div>
+        )}
       </div>
 
       <div className="nit-scale">
@@ -191,7 +197,7 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
         <span>10</span>
         <span>100</span>
         <span>1k</span>
-        <span>10k</span>
+        {max === MAX_BRIGHTNESS && <span>10k</span>}
       </div>
 
       <div className="nit-presets-label">
@@ -199,7 +205,7 @@ export default function NitViz({ value, onChange, disabled = false }: NitVizProp
         <span className="nit-presets-hint">{t("nit_presets_hint")}</span>
       </div>
       <div className="nit-presets">
-        {PRESETS.map((p) => (
+        {PRESETS.filter((p) => p.v <= max).map((p) => (
           <button
             key={p.key}
             type="button"

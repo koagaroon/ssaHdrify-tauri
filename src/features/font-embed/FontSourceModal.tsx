@@ -730,7 +730,7 @@ export default function FontSourceModal(props: Props) {
                 // name carrying RLO / LRO / PDF could visually reverse
                 // adjacent characters in the source list, making
                 // `evil.ttf` look benign. `sanitizeForDialog` is the
-                // shared strip used in BatchRename's ask() dialogs.
+                // shared strip used in Batch Rename confirmations.
                 const safeLabel = sanitizeForDialog(src.label);
                 const label =
                   src.kind === "dir"

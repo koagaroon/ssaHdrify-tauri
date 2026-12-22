@@ -278,11 +278,26 @@ describe("NumberInput, PreviewTable, and NitViz", () => {
     expect(filledHtml).toContain("ep01.ass");
   });
 
+  it("uses the HLG peak for the slider, keyboard and quick presets", () => {
+    const onChange = vi.fn();
+    hooks.stateCursor = 0;
+    hooks.refCursor = 0;
+    const nodes = walkElements(NitViz({ value: 1000, max: 1000, onChange }));
+    const slider = nodes.find((el) => el.props.role === "slider")!;
+    expect(slider.props["aria-valuemax"]).toBe(1000);
+    for (const key of ["End", "ArrowRight"]) {
+      (slider.props.onKeyDown as (e: unknown) => void)({ key, preventDefault: vi.fn() });
+      expect(onChange).toHaveBeenLastCalledWith(1000);
+    }
+    const presets = nodes.filter((el) => el.type === "button").map((el) => el.props["data-key"]);
+    expect(presets).toEqual(["sdr", "bt2408", "hdr10"]);
+  });
+
   it("drives NitViz keyboard slider navigation and preset buttons without stalling at low nits", () => {
     const onChange = vi.fn();
     hooks.stateCursor = 0;
     hooks.refCursor = 0;
-    const tree = NitViz({ value: 1, onChange, disabled: false });
+    const tree = NitViz({ value: 1, max: 10000, onChange, disabled: false });
     const slider = walkElements(tree).find((el) => el.props.role === "slider")!;
     const preventDefault = vi.fn();
 

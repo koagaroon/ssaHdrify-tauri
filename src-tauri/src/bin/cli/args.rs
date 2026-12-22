@@ -211,7 +211,7 @@ pub(crate) struct HdrArgs {
     #[arg(long, value_enum)]
     pub(super) eotf: EotfArg,
 
-    /// Target subtitle brightness in nits. 字幕目标亮度（nits）。
+    /// Target brightness in nits (PQ 1–10000, HLG 1–1000). 字幕亮度（尼特，PQ 1–10000，HLG 1–1000）。
     #[arg(
         long,
         default_value_t = 203,
@@ -571,6 +571,13 @@ pub(super) struct ChainArgs {
 // JSON shape so changes here that miss the TS side surface fast.
 
 impl HdrArgs {
+    pub(crate) fn validate_brightness(&self) -> Result<(), String> {
+        if matches!(self.eotf, EotfArg::Hlg) && self.nits > 1000 {
+            return Err("HLG requires --nits 1–1000. HLG 的 --nits 必须为 1–1000。".into());
+        }
+        Ok(())
+    }
+
     pub(crate) fn to_chain_step(&self) -> serde_json::Value {
         // `nits` here maps to TS-side `brightness` — the existing CLI
         // surface uses `--nits` for UX (matches HDR signaling vocabulary)

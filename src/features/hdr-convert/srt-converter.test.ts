@@ -494,6 +494,23 @@ describe("WebVTT HDR conversion prep", () => {
     });
   });
 
+  it("keeps nested WebVTT emphasis across class names, mixed tags and inner closes", () => {
+    const cue = "<b.red>Hi <b>B</b> C</b> <i.blue.extra>World <u.a><u>1</u>2</u></i>";
+    const { content } = convertTextCueSubtitleToAss(`WEBVTT\n\n00:01.000 --> 00:02.000\n${cue}\n`);
+    expect(generatedDialogueText(processAssContent(content, 203, "PQ"))).toBe(
+      String.raw`{\b1}Hi B C{\b0} {\i1}World {\u1}12{\u0}{\i0}`
+    );
+  });
+
+  it("does not turn class names, encoded tags, or unmatched closes into ASS overrides", () => {
+    const cue = String.raw`</u><b.{\an8}>text</b> &lt;i.blue&gt; <c.red>plain</c>`;
+    const { content } = convertTextCueSubtitleToAss(`WEBVTT\n\n00:01.000 --> 00:02.000\n${cue}\n`);
+    expect(readAssText(generatedDialogueText(content))).toEqual({
+      visible: "text <i.blue> plain",
+      overrides: ["\\b1", "\\b0"],
+    });
+  });
+
   it("keeps decoded markup and ASS-looking references literal while original tags remain active", () => {
     const input =
       '&lt;b&gt;literal&lt;/b&gt; &#123;&#92;an8&#125; <b>bold</b> <font color="#FFFFFF">white</font>';

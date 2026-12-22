@@ -11,7 +11,7 @@ import {
   writeText,
   type FontCacheStatus,
 } from "../../lib/tauri-api";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirmFileChange } from "../../lib/confirm-file-change";
 import {
   aggregateFonts,
   FontAnalysisBudget,
@@ -746,12 +746,9 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
         if (existingCount > 0) {
           const skippedSuffix =
             skippedCount > 0 ? `\n\n${t("msg_fonts_skipped_count", skippedCount)}` : "";
-          const confirmed = await ask(
+          const confirmed = await confirmFileChange(
             t("msg_overwrite_confirm", existingCount, targets.length) + skippedSuffix,
-            {
-              title: t("dialog_overwrite_title"),
-              kind: "warning",
-            }
+            { action: "overwrite", t, signal: abortRef.current?.signal }
           );
           if (!confirmed || abortRef.current?.signal.aborted) {
             addLog(t("msg_fonts_cancelled"), "info");

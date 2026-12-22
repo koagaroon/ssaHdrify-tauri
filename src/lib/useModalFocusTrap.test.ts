@@ -78,6 +78,7 @@ function makeFakeElement(
 
 const docState = {
   activeElement: null as FakeElement | null,
+  querySelector: vi.fn(),
 };
 const keyListeners = new Set<(event: KeyboardEvent) => void>();
 
@@ -88,6 +89,7 @@ beforeEach(() => {
   hooks.refs = [];
   hooks.refCursor = 0;
   docState.activeElement = null;
+  docState.querySelector.mockReset().mockReturnValue(null);
   keyListeners.clear();
 
   vi.stubGlobal("document", docState);
@@ -147,6 +149,12 @@ describe("useModalFocusTrap", () => {
     RenderTrap(true, onEscape2);
     expect(closeBtn.focus).toHaveBeenCalledTimes(1);
     expect(trigger.focus).not.toHaveBeenCalled();
+
+    docState.querySelector.mockReturnValue({ open: true });
+    expect(dispatchKey("Escape").preventDefault).not.toHaveBeenCalled();
+    expect(dispatchKey("Tab").preventDefault).not.toHaveBeenCalled();
+    expect(onEscape2).not.toHaveBeenCalled();
+    docState.querySelector.mockReturnValue(null);
 
     // Forward Tab from last focusable wraps to first
     const tabForward = dispatchKey("Tab", false);

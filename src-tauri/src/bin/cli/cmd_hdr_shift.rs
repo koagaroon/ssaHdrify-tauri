@@ -19,6 +19,7 @@ pub(super) fn run_hdr(
     args: HdrArgs,
     diagnose: Option<DiagnoseMode>,
 ) -> Result<ExitCode, String> {
+    args.validate_brightness()?;
     let mut engine = engine::CliEngine::new()?;
     let output_dir = globals
         .output_dir

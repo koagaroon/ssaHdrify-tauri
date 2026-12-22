@@ -119,7 +119,7 @@ export default function BatchRename() {
         render: (row) =>
           row.video ? (
             // Sanitize the visible video filename before the
-            // destructive-rename ask() dialog. A BiDi-reversed display
+            // in-place rename confirmation. A BiDi-reversed display
             // in the grid undermines the visual-confirm value the user
             // relies on BEFORE the dialog appears (they pick which row
             // to rename from this grid, not the dialog).

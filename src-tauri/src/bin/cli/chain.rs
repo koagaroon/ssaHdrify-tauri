@@ -384,6 +384,7 @@ fn parse_one_step(segment: &[String], is_terminal: bool) -> Result<ParsedStep, S
         "hdr" => {
             let mut wrapper = HdrStepWrapper::try_parse_from(&tokens)
                 .map_err(|e| format_step_parse_error("hdr", &e))?;
+            wrapper.inner.validate_brightness()?;
             if !is_terminal {
                 reject_nonterminal_files("hdr", &wrapper.inner.files)?;
                 wrapper.inner.files.clear();

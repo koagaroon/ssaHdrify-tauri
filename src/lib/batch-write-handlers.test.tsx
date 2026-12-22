@@ -185,6 +185,9 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
   ask: (...args: unknown[]) => state.ask(...args),
   open: (...args: unknown[]) => state.open(...args),
 }));
+vi.mock("./confirm-file-change", () => ({
+  confirmFileChange: (...args: unknown[]) => state.ask(...args),
+}));
 vi.mock("../i18n/useI18n", () => ({
   useI18n: () => ({
     t: (key: string, ...args: unknown[]) => {
@@ -617,6 +620,9 @@ describe.each(["Font Embed", "Batch Copy", "Batch Rename"] as const)(
       };
       await labeled(button).onClick!();
       expect(state.ask).toHaveBeenCalledTimes(isRename ? 2 : 1);
+      expect(state.ask.mock.calls.map(([, options]) => options.action)).toEqual(
+        isRename ? ["rename", "overwrite"] : ["overwrite"]
+      );
       expect(state.attempts).toEqual([
         { path: output(), overwrite: true },
         { path: output(2), overwrite: false },
@@ -877,6 +883,10 @@ describe.each([
     state.files.set(output(), "previous output");
     await labeled(button).onClick!();
     expect(state.ask).toHaveBeenCalledOnce();
+    expect(state.ask).toHaveBeenCalledWith(
+      "msg_overwrite_confirm",
+      expect.objectContaining({ action: "overwrite", signal: expect.any(AbortSignal) })
+    );
     expect(state.attempts).toEqual([{ path: output(), overwrite: true }]);
     expect(state.files.get(output())).not.toBe("previous output");
   });
@@ -1085,6 +1095,32 @@ describe("partial batch failure status and style controls", () => {
       });
     }
   );
+
+  it("blocks an over-peak HLG conversion and keeps the original PQ choice on switching back", async () => {
+    function control(id: string) {
+      state.cursor = 0;
+      return elements(HdrConvert()).find(
+        (entry) => entry.props.id === id || entry.props.children === id
+      )!.props;
+    }
+    control("hdr-brightness-input").onChange!("4000");
+    expect(control("btn_convert").disabled).toBe(false);
+    control("hdr-eotf-select").onChange!({ target: { value: "HLG" } });
+    expect(control("hdr-brightness-input").value).toBe("4000");
+    expect(control("hdr-brightness-hint").children).toBe("msg_invalid_brightness");
+    expect(control("btn_convert").disabled).toBe(true);
+    await control("btn_convert").onClick!();
+    expect(state.attempts).toEqual([]);
+    control("hdr-eotf-select").onChange!({ target: { value: "PQ" } });
+    expect(control("hdr-brightness-input").value).toBe("4000");
+    expect(control("btn_convert").disabled).toBe(false);
+    control("hdr-eotf-select").onChange!({ target: { value: "HLG" } });
+    control("hdr-brightness-input").onChange!("1001");
+    expect(control("btn_convert").disabled).toBe(true);
+    control("hdr-brightness-input").onChange!("1000");
+    await control("btn_convert").onClick!();
+    expect(state.attempts).toHaveLength(1);
+  });
 
   it("keeps the HDR custom font input mounted when typing a preset prefix like Arial", () => {
     function renderHdr() {

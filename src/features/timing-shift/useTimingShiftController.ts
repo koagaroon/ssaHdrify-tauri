@@ -8,7 +8,7 @@ import {
   readTimingMapFile,
   writeText,
 } from "../../lib/tauri-api";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirmFileChange } from "../../lib/confirm-file-change";
 import {
   previewShiftSubtitles,
   previewTimingMapSubtitles,
@@ -548,10 +548,10 @@ export function useTimingShiftController() {
         }
         const existingCount = existingOutputs.size;
         if (existingCount > 0) {
-          const confirmed = await ask(t("msg_overwrite_confirm", existingCount, paths.length), {
-            title: t("dialog_overwrite_title"),
-            kind: "warning",
-          });
+          const confirmed = await confirmFileChange(
+            t("msg_overwrite_confirm", existingCount, paths.length),
+            { action: "overwrite", t, signal: controller.signal }
+          );
           if (!confirmed || controller.signal.aborted) {
             addLog(t("msg_timing_cancelled"), "info");
             setLastActionResult("cancelled");
