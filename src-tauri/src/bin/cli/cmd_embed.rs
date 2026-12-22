@@ -959,7 +959,7 @@ pub(super) fn apply_effective_embedded_font_names(
 /// that successfully subset AND a list of skipped-font diagnostics
 /// for inclusion in `FileReport.warnings`. Under `--on-missing fail`,
 /// returns Err on the first subset-failure batch (any font in
-/// `fonts` failing fontcull parse / subsetting), so the caller
+/// `fonts` failing Skera parse / subsetting), so the caller
 /// upgrades the file's status to Failed and the batch's exit code
 /// to non-zero. With `--fail-fast` on top, the batch also
 /// short-circuits at the per-file boundary.

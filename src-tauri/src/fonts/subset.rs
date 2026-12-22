@@ -1,4 +1,4 @@
-//! System font lookup, in-process font provenance sets, and `fontcull`
+//! System font lookup, in-process font provenance sets, and `Skera`
 //! glyph subsetting.
 
 use super::*;
@@ -7,10 +7,14 @@ use font_kit::handle::Handle;
 use font_kit::properties::{Properties, Style as FontKitStyle, Weight as FontKitWeight};
 use font_kit::source::SystemSource;
 use once_cell::sync::Lazy;
+use read_fonts::{collections::IntSet, TableProvider};
+use skera::{Plan, SubsetError, SubsetFlags};
+use skrifa::{FontRef, GlyphId, MetadataProvider, Tag};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
+use write_fonts::tables::cmap::{Cmap, PlatformId};
 
 /// Provenance cache: tracks (font path, face index) pairs returned by
 /// `find_system_font`. Only entries here are allowed to be read by
@@ -364,10 +368,8 @@ pub(super) fn is_in_system_fonts_dir(canonical: &Path) -> bool {
 
 /// Subset a font file to only include the specified codepoints.
 ///
-/// Uses fontcull (Google's klippa engine) for pure-Rust subsetting.
-/// For TTC files with face index > 0, uses fontcull's internal crates directly
-/// to select the correct face. Always includes ASCII printable (0x0020–0x007E)
-/// and CJK fullwidth forms (0xFF01–0xFF5E) as safety padding.
+/// Skera subsets the selected face, including face zero of a collection.
+/// Include printable ASCII and CJK fullwidth forms as safety padding.
 /// Returns an error on subsetting failure instead of embedding the full font.
 ///
 /// Public IPC entry point + the CLI's standalone-embed callsite both
@@ -412,7 +414,7 @@ pub fn subset_font(
     }
     // Reject out-of-range codepoints. Unicode tops out at U+10FFFF; anything
     // larger is a JS-side bug or a crafted IPC payload and must not reach
-    // fontcull's IntSet, which would happily allocate for absurd values.
+    // Skera's IntSet, which would happily allocate for absurd values.
     if let Some(&bad) = codepoints.iter().find(|&&cp| cp > 0x10FFFF) {
         return Err(format!("Invalid codepoint: U+{bad:X} (max U+10FFFF)"));
     }
@@ -597,9 +599,7 @@ pub fn subset_font(
     // any non-font local file renamed / symlinked to a font extension)
     // would otherwise pass extension + provenance + size gates and
     // reach `fs::read` for a 64 MB buffer copy. The no-fallback policy
-    // already closes the byte-exfil layer (subset returns Err on
-    // fontcull failure
-    // with no fallback), but reading arbitrary local files into
+    // prevents returning raw data, but reading arbitrary local files into
     // process memory is itself a primitive worth closing at the
     // source — especially for `--cache-file`-supplied paths (untrusted-input).
     //
@@ -622,7 +622,7 @@ pub fn subset_font(
         // specs: `\0\1\0\0` (sfnt-flavored TrueType), `OTTO` (sfnt
         // with CFF outlines), `ttcf` (collection), `true` (Apple
         // TrueType). `typ1` (PostScript Type 1) intentionally omitted —
-        // not supported by fontcull / skrifa, would fail parse anyway,
+        // not supported by Skrifa, would fail parse anyway,
         // and is so rare that the false-reject cost is bounded to
         // archive-only fonts.
         // renamed from `is_font` — true here means
@@ -674,28 +674,12 @@ pub fn subset_font(
         ));
     }
 
-    // Build codepoint set: caller's codepoints + safety padding
-    let mut all_codepoints = codepoints;
-    // ASCII printable — always needed for punctuation, numbers, basic latin
-    all_codepoints.extend(0x0020u32..=0x007Eu32);
-    // CJK fullwidth forms — common in CJK subtitle typesetting (，。！？etc.)
-    all_codepoints.extend(0xFF01u32..=0xFF5Eu32);
-    all_codepoints.sort();
-    all_codepoints.dedup();
+    let all_codepoints = padded_codepoints(codepoints);
 
     // Attempt subsetting. On failure, return Err; never embed raw
     // full-font bytes as a fallback.
     //
-    // catch_unwind around the fontcull call: the klippa engine is in
-    // active development and has had documented panics on malformed
-    // input (corrupted CFF, bad TTC face counts). User-picked path
-    // means a malformed user font crashing fontcull would otherwise
-    // panic the IPC command and surface to the frontend as a generic
-    // "command failed" with no actionable text. AssertUnwindSafe is
-    // sound here: `font_data` is owned (Vec<u8>) and not mutated by
-    // the closure (fontcull takes a slice), so unwinding can't leave
-    // it in a torn state. Convert any panic into a structured error
-    // string the frontend's existing IPC error path can render.
+    // Isolate parser failures to one font. The closure only borrows immutable font data.
     let subset_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // Single-face files always have one face at index 0; the
         // `font_index` parameter is only meaningful for TTC inputs.
@@ -723,7 +707,7 @@ pub fn subset_font(
         // catches `panic_any(io_err)`. A bare `anyhow::Error` panic or
         // other typed payload hits the unknown-payload fallback (which
         // surfaces TypeId for diagnostic triage). We do NOT pull anyhow
-        // as a dep just for the downcast — fontcull doesn't panic with
+        // as a dep just for the downcast — Skera doesn't panic with
         // anyhow::Error today, and the fallback is diagnostic-actionable.
         let panic_msg = if let Some(s) = panic_payload.downcast_ref::<&str>() {
             (*s).to_string()
@@ -736,21 +720,9 @@ pub fn subset_font(
         } else if let Some(e) = panic_payload.downcast_ref::<std::io::Error>() {
             e.to_string()
         } else {
-            // No `panic_payload.type_id()` call — raw TypeId values are
-            // opaque hex without a known type registry, so the WARN log
-            // line below (with filename + face index) is more
-            // actionable than printing the type id. The downcast
-            // cascade above covers the panic shapes fontcull is known
-            // to produce; this arm is the structural fallback for
-            // "fontcull added a panic type we don't handle". A future
-            // need for finer panic-type diagnosis would install a
-            // `panic::set_hook` to capture `PanicInfo::location` /
-            // `PanicInfo::message`, not chase the unboxed type here.
-            "fontcull panicked with unknown payload type".to_string()
+            "Skera panicked with unknown payload type".to_string()
         };
-        log::warn!(
-            "fontcull panicked while subsetting '{filename}' (face {font_index}): {panic_msg}"
-        );
+        log::warn!("Skera panicked while subsetting '{filename}' (face {font_index}): {panic_msg}");
         Err(format!("Subset panic: {panic_msg}"))
     });
 
@@ -781,7 +753,7 @@ pub fn subset_font(
             // fallback. Closing the disclosure primitive at the
             // subset layer is simpler than authenticating cache
             // rows on every lookup, and the cost is small: a font
-            // that fontcull cannot subset is reported as failed-
+            // that Skera cannot subset is reported as failed-
             // to-embed in the log, and the user re-picks (the same
             // outcome as a missing font, which is already a known
             // workflow). The per-file `MAX_FONT_FALLBACK_SIZE` and
@@ -799,67 +771,133 @@ pub fn subset_font(
     }
 }
 
-/// Returns true if `font_data` begins with the **TrueType / OpenType
-/// Collection** magic. A TTC packs N faces (each with its own SFNT
-/// header) inside one file behind a `ttcf` header + offset table;
-/// any face — including index 0 — must be sliced out via
-/// `FontRef::from_index` before subsetting, because fontcull's
-/// single-face entry point expects SFNT magic at offset 0 and
-/// rejects the `ttcf` container with `InvalidSfnt(0x74746366)`.
-///
-/// `typ1` is Apple's PostScript Type 1 collection — not supported
-/// by fontcull / skrifa and rejected upstream by the magic-byte
-/// sniff (the recognized-signature gate before this is reached),
-/// so it's intentionally absent from this check.
+/// Collections require face selection even for face zero.
 pub(super) fn is_ttc_data(font_data: &[u8]) -> bool {
     font_data.starts_with(b"ttcf")
 }
 
-/// Subset a single face from a font file. Handles both single-face
-/// SFNT (`.ttf` / `.otf`, callers pass index 0) and TTC collections
-/// (callers pass the requested face index). The plan tuning below
-/// applies to BOTH paths — single-face and TTC subsets come out the
-/// same shape.
-///
-/// Plan tuning rationale (from a measured comparison against
-/// assfonts/AssFontSubset on the same input):
-///
-/// - **Drop `vmtx`, `LTSH`, `kern`.** `vmtx` (vertical metrics) is
-///   ~60 KB per CJK face — one record per `maxp.numGlyphs`, but
-///   subtitle rendering is horizontal (libass doesn't consult `vmtx`
-///   for ASS \fr* tags). `LTSH` (Linear ThreshHold) is a Win9x
-///   screen-rendering optimization modern engines ignore; ~30 KB per
-///   CJK face. `kern` is the legacy kerning table superseded by GPOS;
-///   our subset doesn't trim per-glyph kerning so the kept table is
-///   dead weight. assfonts (libharfbuzz-subset defaults) and
-///   AssFontSubset (pyftsubset defaults) both drop these.
-/// - **Keep ALL name-table records (all name IDs, all languages).**
-///   Pre-fix, our subset had a 6-byte `name` stub — libass could
-///   only match by filename heuristic, which fails for non-ASCII
-///   alternative family names (`微软雅黑` hashes to `font_<hex>.ttf`
-///   under our naming, with no fallback). Preserving the full name
-///   table lets libass match every localized family name in the
-///   original font, which in turn lets the TS embed layer dedup
-///   aliases that resolve to the same face — without dedup, the
-///   same face would be subset and embedded once per family alias.
-pub(super) fn is_gpos_subset_error(error: &fontcull_klippa::SubsetError) -> bool {
-    matches!(
-        error,
-        fontcull_klippa::SubsetError::SubsetTableError(tag)
-            if *tag == fontcull_skrifa::Tag::new(b"GPOS")
-    )
+pub(super) fn padded_codepoints(mut codepoints: Vec<u32>) -> Vec<u32> {
+    codepoints.extend(0x0020..=0x007E);
+    codepoints.extend(0xFF01..=0xFF5E);
+    codepoints.sort_unstable();
+    codepoints.dedup();
+    codepoints
 }
 
+pub(super) fn is_gpos_subset_error(error: &SubsetError) -> bool {
+    matches!(error, SubsetError::SubsetTableError(tag) if *tag == Tag::new(b"GPOS"))
+}
+
+fn has_truetype_outlines(font: &FontRef<'_>) -> bool {
+    let (Ok(maxp), Ok((glyf, loca))) = (font.selected_maxp(), font.selected_glyf_loca(None)) else {
+        return false;
+    };
+    // Bitmap-only fonts may contain a padded glyf table or just a .notdef outline.
+    let count = maxp.num_glyphs() as usize;
+    matches!((loca.get_raw(1), loca.get_raw(count)), (Some(first), Some(end))
+        if first < end && end as usize <= glyf.offset_data().as_bytes().len())
+}
+
+fn tables_to_drop(font: &FontRef<'_>) -> Result<IntSet<Tag>, String> {
+    // Subtitles use horizontal layout. Keep modern positioning and substitution rules.
+    let mut drop_tables = [Tag::new(b"vmtx"), Tag::new(b"LTSH"), Tag::new(b"kern")]
+        .into_iter()
+        .collect::<IntSet<_>>();
+    let has_data = |tag| {
+        font.data_for_tag(Tag::new(tag))
+            .is_some_and(|data| !data.is_empty())
+    };
+    // Old monochrome bitmaps contain original glyph IDs. Copying them after
+    // renumbering is unsafe, but stripping the only artwork would lose text.
+    if has_data(b"EBDT") || has_data(b"EBLC") || has_data(b"EBSC") {
+        if !(has_truetype_outlines(font) || has_data(b"CFF ") || has_data(b"CFF2")) {
+            return Err("Cannot subset a bitmap font without scalable outlines".into());
+        }
+        drop_tables.extend([Tag::new(b"EBDT"), Tag::new(b"EBLC"), Tag::new(b"EBSC")]);
+    }
+
+    // Some fonts have only a GSUB 1.0 header with all three list offsets null.
+    // Never discard a real substitution rule or mask a different parsing error.
+    let gsub = Tag::new(b"GSUB");
+    if font
+        .data_for_tag(gsub)
+        .is_some_and(|data| data.as_bytes() == [0, 1, 0, 0, 0, 0, 0, 0, 0, 0])
+    {
+        drop_tables.insert(gsub);
+    }
+    Ok(drop_tables)
+}
+
+// Skera emits Unicode mappings, but skips the Windows symbol encoding (3, 0).
+// Rebuild just that mapping with the subset's glyph IDs and fresh checksums.
+fn restore_symbol_cmap(
+    source: &FontRef<'_>,
+    subset: &FontRef<'_>,
+    plan: &Plan,
+    requested: &IntSet<u32>,
+) -> Result<Vec<u8>, String> {
+    let charmap = source.charmap();
+    let glyphs: std::collections::HashMap<_, _> = plan.old_to_new_glyph_mapping().collect();
+    let mut symbols = Vec::new();
+    for cp in requested.iter() {
+        if let Some(old) = charmap.map(cp) {
+            if cp > 0xffff {
+                return Err(format!("Cannot encode U+{cp:04X} in a Windows symbol map"));
+            }
+            let new = glyphs
+                .get(&old)
+                .ok_or_else(|| format!("Missing subset glyph for symbol U+{cp:04X}"))?;
+            let ch = char::from_u32(cp).ok_or_else(|| format!("Invalid symbol U+{cp:04X}"))?;
+            symbols.push((ch, *new));
+        }
+    }
+    if symbols.is_empty() {
+        // Format 4 still needs its final U+FFFF -> .notdef segment when no characters match.
+        symbols.push(('\u{ffff}', GlyphId::NOTDEF));
+    }
+    let mut cmap = Cmap::from_mappings(symbols).map_err(|_| "Conflicting symbol mappings")?;
+    cmap.encoding_records
+        .retain(|record| record.platform_id == PlatformId::Windows && record.encoding_id == 1);
+    let [record] = cmap.encoding_records.as_mut_slice() else {
+        return Err("Cannot encode the subset as a Windows symbol font".into());
+    };
+    record.encoding_id = 0;
+    let mut builder = write_fonts::FontBuilder::new();
+    builder
+        .add_table(&cmap)
+        .map_err(|e| format!("Cannot write symbol mappings: {e}"))?;
+    Ok(builder.copy_missing_tables(subset.clone()).build())
+}
+
+fn check_cff_glyph_count(source: &FontRef<'_>, subset: &FontRef<'_>) -> Result<(), String> {
+    for tag in [Tag::new(b"CFF "), Tag::new(b"CFF2")] {
+        if source.data_for_tag(tag).is_none() {
+            continue;
+        }
+        let data = subset
+            .data_for_tag(tag)
+            .ok_or_else(|| format!("Missing {tag} outlines"))?;
+        let cff = read_fonts::ps::cff::CffFontRef::new(data.as_bytes(), 0, None)
+            .map_err(|e| format!("Cannot read {tag} outlines: {e}"))?;
+        let count = subset
+            .selected_maxp()
+            .map_err(|e| format!("Cannot read subset glyph count: {e}"))?
+            .num_glyphs();
+        if cff.num_glyphs() != count {
+            return Err(format!(
+                "{tag} outline count does not match subset glyph count"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Select the face before building the plan, including for face zero of a collection.
 pub(super) fn subset_with_index(
     font_data: &[u8],
     index: u32,
     codepoints: &[u32],
 ) -> Result<Vec<u8>, String> {
-    use fontcull_klippa::{subset_font, Plan, SubsetError, SubsetFlags};
-    use fontcull_read_fonts::collections::IntSet;
-    use fontcull_skrifa::{FontRef, GlyphId, Tag};
-    use fontcull_write_fonts::types::NameId;
-
     // Defense-in-depth: if the file is a TTC, peek `numFonts` at the
     // documented offset 8..=11 (TTCHeader version 1.0/2.0, ULONG
     // big-endian) and reject `index >= numFonts` upfront.
@@ -872,7 +910,7 @@ pub(super) fn subset_with_index(
     // contract holds regardless of caller — a crafted TTC with a
     // declared `numFonts` huge enough to OOM-pressure
     // `FontRef::from_index`'s offset-table walk now bounces out
-    // before fontcull's parser allocates anything. The catch_unwind
+    // before Skrifa's parser allocates anything. The catch_unwind
     // upstream caught panics; this peek closes the silent-OOM-then-
     // InvalidSfnt path the panic guard cannot.
     if is_ttc_data(font_data) {
@@ -904,69 +942,62 @@ pub(super) fn subset_with_index(
     let font = FontRef::from_index(font_data, index)
         .map_err(|e| format!("Cannot parse font face {index}: {e}"))?;
 
-    let mut unicode_set: IntSet<u32> = IntSet::empty();
+    let charmap = font.charmap();
+    let symbols = charmap.is_symbol();
+    let mut unicode_set = IntSet::empty();
     for &cp in codepoints {
+        // Windows also exposes U+F000..F0FF symbols at the low byte.
+        // Request the original code even when the subsetter enumerates the cmap.
+        let cp = if symbols
+            && cp <= 0xff
+            && charmap
+                .map(cp + 0xf000)
+                .is_some_and(|id| charmap.map(cp) == Some(id))
+        {
+            cp + 0xf000
+        } else {
+            cp
+        };
         unicode_set.insert(cp);
     }
 
-    // Preserve the full name-table — every name ID, every language.
-    // `IntSet::all()` is the inverse of `IntSet::empty()`; harfbuzz-
-    // subset's SETS convention treats `all()` as "retain everything",
-    // matching assfonts' explicit `HB_SUBSET_SETS_NAME_LANG_ID` inversion.
-    let name_ids: IntSet<NameId> = IntSet::all();
-    let langs: IntSet<u16> = IntSet::all();
-
-    let empty_gids: IntSet<GlyphId> = IntSet::empty();
-    let layout_scripts: IntSet<Tag> = IntSet::all();
-    // Required features may use tags outside the defaults; retain their glyph closure too.
-    let layout_features: IntSet<Tag> = IntSet::all();
-
-    let subset_once = |drop_gpos: bool| {
-        // Drop the three "dead in subtitle rendering" tables. The set
-        // contains exactly the tags we want fontcull to omit from the
-        // output font. GPOS is kept on the first attempt for shaping
-        // quality, then dropped only as a compatibility retry for
-        // legacy CJK fonts whose positioning table makes fontcull fail.
-        let mut drop_tables: IntSet<Tag> = IntSet::empty();
-        drop_tables.insert(Tag::new(b"vmtx"));
-        drop_tables.insert(Tag::new(b"LTSH"));
-        drop_tables.insert(Tag::new(b"kern"));
-        if drop_gpos {
-            drop_tables.insert(Tag::new(b"GPOS"));
-        }
-
+    let mut drop_tables = tables_to_drop(&font)?;
+    let subset_once = |tables: &IntSet<Tag>| {
+        // Keep all localized and legacy names, scripts and layout features.
+        // Required substitutions can use tags outside the default feature set.
         let plan = Plan::new(
-            &empty_gids,
+            &IntSet::<GlyphId>::empty(),
             &unicode_set,
             &font,
-            SubsetFlags::default(),
-            &drop_tables,
-            &layout_scripts,
-            &layout_features,
-            &name_ids,
-            &langs,
+            SubsetFlags::SUBSET_FLAGS_NAME_LEGACY,
+            tables,
+            &IntSet::all(),
+            &IntSet::all(),
+            &IntSet::all(),
+            &IntSet::all(),
         );
-
-        subset_font(&font, &plan)
+        skera::subset_font(&font, &plan).map(|bytes| (bytes, plan))
     };
 
-    let format_subset_error =
-        |error: &SubsetError| format!("Subset failed for face {index}: {error}");
-
-    match subset_once(false) {
-        Ok(subsetted) => Ok(subsetted),
+    let (bytes, plan) = match subset_once(&drop_tables) {
+        Ok(result) => result,
         Err(error) if is_gpos_subset_error(&error) => {
-            let initial_error = format_subset_error(&error);
             log::warn!(
                 "Subsetting face {index} failed on GPOS; retrying with the GPOS table dropped"
             );
-            subset_once(true).map_err(|fallback_error| {
-                format!(
-                    "{initial_error}; retry without GPOS also failed: {}",
-                    format_subset_error(&fallback_error)
-                )
-            })
+            drop_tables.insert(Tag::new(b"GPOS"));
+            subset_once(&drop_tables).map_err(|retry| {
+                format!("Subset failed for face {index}: {error}; retry without GPOS also failed: {retry}")
+            })?
         }
-        Err(error) => Err(format_subset_error(&error)),
+        Err(error) => return Err(format!("Subset failed for face {index}: {error}")),
+    };
+
+    let subset =
+        FontRef::new(&bytes).map_err(|e| format!("Cannot read subset of face {index}: {e}"))?;
+    check_cff_glyph_count(&font, &subset)?;
+    if symbols {
+        return restore_symbol_cmap(&font, &subset, &plan, &unicode_set);
     }
+    Ok(bytes)
 }

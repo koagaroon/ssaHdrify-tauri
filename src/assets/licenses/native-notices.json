@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "src-tauri/Cargo.lock": "def2d9209c52f9e70082d6272a812f5cf0a2ce2cab9f843fbbb11dca0ae1c1e4",
-    "src-tauri/Cargo.toml": "2d56b3b08c432d48e463ced9a6a4eb5f53dc900c1fb7ab7366ad80678eab3613",
+    "src-tauri/Cargo.lock": "76e0d6701fcdd30f7a364a258a38248ba4b0cc3246851d59d960d454d0fb3bce",
+    "src-tauri/Cargo.toml": "f21cbd02b325eecfbb25d7fc6be79bfedc6e097236209a60045a39dc5b9ee9ca",
     "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
     "src-tauri/sqlite-bundle.json": "209223f1aa35c26616f2876fc9e8e1d7a9df6188c2714a07e781273115e50655",
-    "scripts/native-notice-sources.json": "d58e0787ce256c023df65a12007853046b4e170ad679a24a10a66792161d9ce3",
+    "scripts/native-notice-sources.json": "ef1577e3dca2cfd8389019192ab4a2e4b5d70bc7d6ff9e68438ac8bd2c54fd17",
     ".cargo/config": null,
     ".cargo/config.toml": null,
     "src-tauri/.cargo/config": null,
     "src-tauri/.cargo/config.toml": null
   },
-  "sha256": "9c354b6fdcca1bf9795e08b3b0f71c1c1b5ea114cc4b2326e365837dd17ce631",
+  "sha256": "b13247deda5d8534fc57752b69899261fda7e1bf6541a4b88a96c2d4ff7569b1",
   "packages": [
     {
       "name": "adler2",
@@ -67,20 +67,6 @@
     },
     {
       "name": "alloc-no-stdlib",
-      "version": "2.0.4",
-      "license": "BSD-3-Clause",
-      "source": "https://crates.io/crates/alloc-no-stdlib/2.0.4",
-      "features": [],
-      "files": [
-        {
-          "name": "LICENSE",
-          "source": "crate",
-          "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
-        }
-      ]
-    },
-    {
-      "name": "alloc-no-stdlib",
       "version": "3.0.0",
       "license": "BSD-3-Clause",
       "source": "https://crates.io/crates/alloc-no-stdlib/3.0.0",
@@ -89,20 +75,6 @@
         {
           "name": "LICENSE",
           "source": "crate",
-          "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
-        }
-      ]
-    },
-    {
-      "name": "alloc-stdlib",
-      "version": "0.2.4",
-      "license": "BSD-3-Clause",
-      "source": "https://crates.io/crates/alloc-stdlib/0.2.4",
-      "features": [],
-      "files": [
-        {
-          "name": "alloc-stdlib-0.2.4-LICENSE.txt",
-          "source": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/ae42d22078b98549e987d2f03d12df7b984fde47/LICENSE",
           "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
         }
       ]
@@ -118,27 +90,6 @@
           "name": "alloc-stdlib-0.3.0-LICENSE.txt",
           "source": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE",
           "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
-        }
-      ]
-    },
-    {
-      "name": "allocator-api2",
-      "version": "0.2.21",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/allocator-api2/0.2.21",
-      "features": [
-        "alloc"
-      ],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         }
       ]
     },
@@ -271,9 +222,9 @@
     },
     {
       "name": "arrayvec",
-      "version": "0.7.8",
+      "version": "0.7.9",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/arrayvec/0.7.8",
+      "source": "https://crates.io/crates/arrayvec/0.7.9",
       "features": [],
       "files": [
         {
@@ -570,23 +521,6 @@
     },
     {
       "name": "brotli-decompressor",
-      "version": "4.0.3",
-      "license": "BSD-3-Clause/MIT",
-      "source": "https://crates.io/crates/brotli-decompressor/4.0.3",
-      "features": [
-        "alloc-stdlib",
-        "std"
-      ],
-      "files": [
-        {
-          "name": "LICENSE",
-          "source": "crate",
-          "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
-        }
-      ]
-    },
-    {
-      "name": "brotli-decompressor",
       "version": "6.0.1",
       "license": "BSD-3-Clause/MIT",
       "source": "https://crates.io/crates/brotli-decompressor/6.0.1",
@@ -599,29 +533,6 @@
           "name": "LICENSE",
           "source": "crate",
           "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
-        }
-      ]
-    },
-    {
-      "name": "brotli",
-      "version": "7.0.0",
-      "license": "BSD-3-Clause AND MIT",
-      "source": "https://crates.io/crates/brotli/7.0.0",
-      "features": [
-        "alloc-stdlib",
-        "default",
-        "std"
-      ],
-      "files": [
-        {
-          "name": "LICENSE.BSD-3-Clause",
-          "source": "crate",
-          "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
-        },
-        {
-          "name": "LICENSE.MIT",
-          "source": "crate",
-          "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
         }
       ]
     },
@@ -2185,20 +2096,6 @@
     },
     {
       "name": "foldhash",
-      "version": "0.1.5",
-      "license": "Zlib",
-      "source": "https://crates.io/crates/foldhash/0.1.5",
-      "features": [],
-      "files": [
-        {
-          "name": "LICENSE",
-          "source": "crate",
-          "sha256": "b1181a40b2a7b25cf66fd01481713bc1005df082c53ef73e851e55071b102744"
-        }
-      ]
-    },
-    {
-      "name": "foldhash",
       "version": "0.2.0",
       "license": "Zlib",
       "source": "https://crates.io/crates/foldhash/0.2.0",
@@ -2237,10 +2134,10 @@
       ]
     },
     {
-      "name": "fontcull-font-types",
-      "version": "0.10.2",
+      "name": "font-types",
+      "version": "0.12.7",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/fontcull-font-types/0.10.2",
+      "source": "https://crates.io/crates/font-types/0.12.7",
       "features": [
         "bytemuck",
         "std"
@@ -2249,120 +2146,12 @@
         {
           "name": "LICENSE-APACHE",
           "source": "crate",
-          "sha256": "a14f7d685a79c0f4fb64aee305527a6d5fa55f2401f4e6d688d7b1301868e6c0"
+          "sha256": "eba684204073ed715c4abb48129acdfd2bff8ae48339e6a7da3b341d3027b7f0"
         },
         {
           "name": "LICENSE-MIT",
           "source": "crate",
-          "sha256": "8a62fa27ffdccc3df19dce90f8bb3d572e27aecffc1a383d0c2601834dcec434"
-        }
-      ]
-    },
-    {
-      "name": "fontcull-klippa",
-      "version": "0.1.2",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/fontcull-klippa/0.1.2",
-      "features": [],
-      "files": [
-        {
-          "name": "fontcull-klippa-0.1.2-fork-MIT.txt",
-          "source": "https://raw.githubusercontent.com/bearcove/fontcull/d23ca36033096effc3f9bd240ce0162121f5c8e8/LICENSE",
-          "sha256": "133cdd0113fb6ac161e8257bd1d1a1fbe41cf3e17692fc69eb69b80fa10b9f7f"
-        },
-        {
-          "name": "fontcull-klippa-0.1.2-Fontations-MIT.txt",
-          "source": "https://raw.githubusercontent.com/bearcove/fontcull/d23ca36033096effc3f9bd240ce0162121f5c8e8/vendored/fontcull-font-types/LICENSE-MIT",
-          "sha256": "8a62fa27ffdccc3df19dce90f8bb3d572e27aecffc1a383d0c2601834dcec434"
-        },
-        {
-          "name": "fontcull-klippa-0.1.2-Fontations-APACHE.txt",
-          "source": "https://raw.githubusercontent.com/bearcove/fontcull/d23ca36033096effc3f9bd240ce0162121f5c8e8/vendored/fontcull-font-types/LICENSE-APACHE",
-          "sha256": "a14f7d685a79c0f4fb64aee305527a6d5fa55f2401f4e6d688d7b1301868e6c0"
-        }
-      ]
-    },
-    {
-      "name": "fontcull-read-fonts",
-      "version": "0.38.0",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/fontcull-read-fonts/0.38.0",
-      "features": [
-        "default",
-        "std"
-      ],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "a14f7d685a79c0f4fb64aee305527a6d5fa55f2401f4e6d688d7b1301868e6c0"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "8a62fa27ffdccc3df19dce90f8bb3d572e27aecffc1a383d0c2601834dcec434"
-        }
-      ]
-    },
-    {
-      "name": "fontcull-skrifa",
-      "version": "0.39.2",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/fontcull-skrifa/0.39.2",
-      "features": [
-        "autohint_shaping",
-        "default",
-        "std"
-      ],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "a14f7d685a79c0f4fb64aee305527a6d5fa55f2401f4e6d688d7b1301868e6c0"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "8a62fa27ffdccc3df19dce90f8bb3d572e27aecffc1a383d0c2601834dcec434"
-        }
-      ]
-    },
-    {
-      "name": "fontcull-write-fonts",
-      "version": "0.44.3",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/fontcull-write-fonts/0.44.3",
-      "features": [
-        "default",
-        "read"
-      ],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "a14f7d685a79c0f4fb64aee305527a6d5fa55f2401f4e6d688d7b1301868e6c0"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "8a62fa27ffdccc3df19dce90f8bb3d572e27aecffc1a383d0c2601834dcec434"
-        }
-      ]
-    },
-    {
-      "name": "fontcull",
-      "version": "2.0.1",
-      "license": "MIT",
-      "source": "https://crates.io/crates/fontcull/2.0.1",
-      "features": [
-        "default",
-        "woff2"
-      ],
-      "files": [
-        {
-          "name": "fontcull-2.0.1-LICENSE.txt",
-          "source": "https://raw.githubusercontent.com/bearcove/fontcull/dee69648ddf502f74bcbe866e9411c49374f0049/LICENSE",
-          "sha256": "133cdd0113fb6ac161e8257bd1d1a1fbe41cf3e17692fc69eb69b80fa10b9f7f"
+          "sha256": "7b4c9a3946dfcea7967582760e963e27799e225dcf20565c8ef55324bb017427"
         }
       ]
     },
@@ -2737,37 +2526,12 @@
     },
     {
       "name": "hashbrown",
-      "version": "0.15.5",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/hashbrown/0.15.5",
-      "features": [
-        "allocator-api2",
-        "default",
-        "default-hasher",
-        "equivalent",
-        "inline-more",
-        "raw-entry"
-      ],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2"
-        }
-      ]
-    },
-    {
-      "name": "hashbrown",
       "version": "0.17.1",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/crates/hashbrown/0.17.1",
       "features": [
-        "default-hasher"
+        "default-hasher",
+        "inline-more"
       ],
       "files": [
         {
@@ -3448,9 +3212,9 @@
     },
     {
       "name": "kurbo",
-      "version": "0.12.0",
+      "version": "0.13.2",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/crates/kurbo/0.12.0",
+      "source": "https://crates.io/crates/kurbo/0.13.2",
       "features": [
         "default",
         "std"
@@ -4316,6 +4080,27 @@
       ]
     },
     {
+      "name": "polycool",
+      "version": "0.4.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/polycool/0.4.0",
+      "features": [
+        "std"
+      ],
+      "files": [
+        {
+          "name": "LICENSE-APACHE",
+          "source": "crate",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "source": "crate",
+          "sha256": "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e"
+        }
+      ]
+    },
+    {
       "name": "potential_utf",
       "version": "0.1.5",
       "license": "Unicode-3.0",
@@ -4486,6 +4271,28 @@
           "name": "LICENSE-ZLIB.md",
           "source": "crate",
           "sha256": "ae895c8576e682f310fb70d93d9f99b1dd82872094c54a8f6cdfe2ca5c2d6ecb"
+        }
+      ]
+    },
+    {
+      "name": "read-fonts",
+      "version": "0.47.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/read-fonts/0.47.0",
+      "features": [
+        "default",
+        "std"
+      ],
+      "files": [
+        {
+          "name": "LICENSE-APACHE",
+          "source": "crate",
+          "sha256": "eba684204073ed715c4abb48129acdfd2bff8ae48339e6a7da3b341d3027b7f0"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "source": "crate",
+          "sha256": "7b4c9a3946dfcea7967582760e963e27799e225dcf20565c8ef55324bb017427"
         }
       ]
     },
@@ -5278,6 +5085,50 @@
       ]
     },
     {
+      "name": "skera",
+      "version": "0.10.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/skera/0.10.0",
+      "features": [
+        "default"
+      ],
+      "files": [
+        {
+          "name": "LICENSE-APACHE",
+          "source": "crate",
+          "sha256": "eba684204073ed715c4abb48129acdfd2bff8ae48339e6a7da3b341d3027b7f0"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "source": "crate",
+          "sha256": "7b4c9a3946dfcea7967582760e963e27799e225dcf20565c8ef55324bb017427"
+        }
+      ]
+    },
+    {
+      "name": "skrifa",
+      "version": "0.50.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/skrifa/0.50.0",
+      "features": [
+        "autohint_shaping",
+        "default",
+        "std"
+      ],
+      "files": [
+        {
+          "name": "LICENSE-APACHE",
+          "source": "crate",
+          "sha256": "eba684204073ed715c4abb48129acdfd2bff8ae48339e6a7da3b341d3027b7f0"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "source": "crate",
+          "sha256": "7b4c9a3946dfcea7967582760e963e27799e225dcf20565c8ef55324bb017427"
+        }
+      ]
+    },
+    {
       "name": "slab",
       "version": "0.4.12",
       "license": "MIT",
@@ -5296,9 +5147,9 @@
     },
     {
       "name": "smallvec",
-      "version": "1.15.2",
+      "version": "1.16.7",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/smallvec/1.15.2",
+      "source": "https://crates.io/crates/smallvec/1.16.7",
       "features": [
         "const_generics",
         "const_new",
@@ -6078,47 +5929,9 @@
     },
     {
       "name": "thiserror-impl",
-      "version": "1.0.69",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/thiserror-impl/1.0.69",
-      "features": [],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
-        }
-      ]
-    },
-    {
-      "name": "thiserror-impl",
       "version": "2.0.21",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/crates/thiserror-impl/2.0.21",
-      "features": [],
-      "files": [
-        {
-          "name": "LICENSE-APACHE",
-          "source": "crate",
-          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
-        },
-        {
-          "name": "LICENSE-MIT",
-          "source": "crate",
-          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
-        }
-      ]
-    },
-    {
-      "name": "thiserror",
-      "version": "1.0.69",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/thiserror/1.0.69",
       "features": [],
       "files": [
         {
@@ -7749,26 +7562,25 @@
       ]
     },
     {
-      "name": "woofwoof",
-      "version": "1.0.2",
+      "name": "write-fonts",
+      "version": "0.56.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/woofwoof/1.0.2",
-      "features": [],
+      "source": "https://crates.io/crates/write-fonts/0.56.0",
+      "features": [
+        "default",
+        "read",
+        "tables"
+      ],
       "files": [
         {
           "name": "LICENSE-APACHE",
           "source": "crate",
-          "sha256": "b3699bdf3129bcb12f559d6dcfa597cfae1e3d2b793e90de297f90c4d25cdea0"
+          "sha256": "eba684204073ed715c4abb48129acdfd2bff8ae48339e6a7da3b341d3027b7f0"
         },
         {
           "name": "LICENSE-MIT",
           "source": "crate",
-          "sha256": "133cdd0113fb6ac161e8257bd1d1a1fbe41cf3e17692fc69eb69b80fa10b9f7f"
-        },
-        {
-          "name": "vendor/woff2/LICENSE",
-          "source": "crate",
-          "sha256": "d42a3e363d99da22b860ab760faa37dfa9781d74c9f3ed634d05109081616513"
+          "sha256": "7b4c9a3946dfcea7967582760e963e27799e225dcf20565c8ef55324bb017427"
         }
       ]
     },
@@ -7858,6 +7670,7 @@
       "source": "https://crates.io/crates/yoke/0.8.3",
       "features": [
         "alloc",
+        "default",
         "derive",
         "zerofrom"
       ],

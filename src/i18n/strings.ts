@@ -167,8 +167,8 @@ export const strings = {
     zh: "部分界面图标改编自 Feather Icons。版权所有 © 2013–2023 Cole Bemis。",
   },
   licenses_frontend_summary: {
-    en: "Notices for JavaScript, bundled assets, and the Windows x64 native dependencies, including V8 and the Rust standard library. This shared inventory includes components used by only one executable and some build tools.",
-    zh: "JavaScript、捆绑资源及 Windows x64 原生依赖的许可声明，包括 V8 和 Rust 标准库。这份共享清单也包含部分仅由一个可执行文件使用的组件及构建工具。",
+    en: "Notices for JavaScript, bundled assets, and Windows x64 native dependencies, including Skera, Skrifa, V8, and the Rust standard library. This shared inventory includes components used by only one executable and some build tools.",
+    zh: "JavaScript、捆绑资源及 Windows x64 原生依赖的许可声明，包括 Skera、Skrifa、V8 和 Rust 标准库。这份共享清单也包含部分仅由一个可执行文件使用的组件及构建工具。",
   },
 
   // ── Theme ───────────────────────────────────────────────

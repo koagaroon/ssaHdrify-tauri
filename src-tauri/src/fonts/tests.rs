@@ -146,7 +146,7 @@ fn skrifa_name_collection_polls_cancel_during_raw_record_walk() {
     let mut records: Vec<(u16, u16, Vec<u8>)> = (0..100).map(|_| (2, 0x0409, vec![0])).collect();
     records.push((1, 0x0409, utf16be_test_bytes("Too Late")));
     let font = font_with_name_records(&records);
-    let font_ref = fontcull_skrifa::FontRef::from_index(&font, 0).unwrap();
+    let font_ref = skrifa::FontRef::from_index(&font, 0).unwrap();
     let mut polls = 0usize;
 
     let outcome = collect_skrifa_face_names(&font_ref, || {
@@ -240,8 +240,8 @@ fn font_with_name_records(records: &[(u16, u16, Vec<u8>)]) -> Vec<u8> {
 }
 
 fn collected_skrifa_names(font: &[u8]) -> CollectedSkrifaFaceNames {
-    let font_ref = fontcull_skrifa::FontRef::from_index(font, 0)
-        .expect("synthetic name-table font should parse");
+    let font_ref =
+        skrifa::FontRef::from_index(font, 0).expect("synthetic name-table font should parse");
     match collect_skrifa_face_names(&font_ref, || false) {
         SkrifaNameWalkOutcome::Completed(collected) => collected,
         SkrifaNameWalkOutcome::Cancelled => panic!("unexpected cancellation"),
@@ -344,9 +344,9 @@ fn sanitize_cmap12_invalid_groups_makes_non_unicode_ranges_unselectable() {
     assert_eq!(read_be_u32(sanitized, valid_group + 4), Some(0x7E));
     assert_eq!(read_be_u32(sanitized, valid_group + 8), Some(1));
 
-    let font_ref = fontcull_skrifa::FontRef::from_index(sanitized, 0).unwrap();
-    let charmap = fontcull_skrifa::MetadataProvider::charmap(&font_ref);
-    assert_eq!(charmap.map(0x20u32), Some(fontcull_skrifa::GlyphId::new(1)));
+    let font_ref = skrifa::FontRef::from_index(sanitized, 0).unwrap();
+    let charmap = skrifa::MetadataProvider::charmap(&font_ref);
+    assert_eq!(charmap.map(0x20u32), Some(skrifa::GlyphId::new(1)));
     assert_eq!(charmap.map(UNICODE_SCALAR_MAX), None);
 }
 
@@ -389,11 +389,11 @@ fn sanitize_cmap12_compacts_mid_table_invalid_group_preserving_binary_search_for
     let (sanitized, count) =
         sanitize_cmap12_invalid_groups(&font, 0).expect("test font should sanitize");
     assert_eq!(count, 1);
-    let font_ref = fontcull_skrifa::FontRef::from_index(sanitized.as_ref(), 0).unwrap();
-    let charmap = fontcull_skrifa::MetadataProvider::charmap(&font_ref);
+    let font_ref = skrifa::FontRef::from_index(sanitized.as_ref(), 0).unwrap();
+    let charmap = skrifa::MetadataProvider::charmap(&font_ref);
     assert_eq!(
         charmap.map(0x4E2Du32),
-        Some(fontcull_skrifa::GlyphId::new(100 + (0x4E2D - 0x4E00))),
+        Some(skrifa::GlyphId::new(100 + (0x4E2D - 0x4E00))),
         "valid CJK group after a compacted invalid group must remain reachable via binary search"
     );
     assert_eq!(charmap.map(UNICODE_SCALAR_MAX), None);
@@ -839,7 +839,7 @@ fn font_file_skip_warning_uses_only_a_validated_basename() {
 /// `subset_with_index`. A crafted TTC whose declared `numFonts`
 /// does not match the actual offset table length must produce a
 /// clean Err with attribution naming the requested index and the
-/// declared count, BEFORE fontcull's parser allocates any
+/// declared count, BEFORE Skera's parser allocates any
 /// intermediate offset-table buffer.
 ///
 /// The peek lives at TTCHeader offset 8..=11 (`numFonts`, ULONG
@@ -958,19 +958,8 @@ fn init_test_user_font_db(name: &str) -> UserFontDbTestGuard {
     UserFontDbTestGuard { _dir: dir }
 }
 
-/// replaces the previous `tests/test_subset.rs` integration
-/// test which called `fontcull::subset_font_data_unicode` directly —
-/// bypassing the project's tuned Plan in `subset_with_index` (drop
-/// vmtx/LTSH/kern, preserve full name table — the 4.6× size win
-/// from forum-feedback (2a), commit `00f44ac`). Unit test inside
-/// `mod tests` so `subset_with_index` stays private; outside-crate
-/// callers go through the public `subset_font` (which requires
-/// provenance setup), and integration tests have no need to expose
-/// the internal subset path as public API.
-///
-/// Usage (any single-face CJK .ttf works):
-///   SSAHDRIFY_TEST_CJK_FONT=C:/Windows/Fonts/simsun.ttc
-///   cargo test --lib -- --ignored subset_with_index_yields_size_reduction
+/// Real CJK fonts stay outside the repository. Exercise the production plan,
+/// including its safety padding, rather than a library default.
 #[test]
 #[ignore = "requires SSAHDRIFY_TEST_CJK_FONT env var pointing to a CJK font file"]
 fn subset_with_index_yields_significant_size_reduction_on_cjk() {
@@ -987,19 +976,14 @@ fn subset_with_index_yields_significant_size_reduction_on_cjk() {
     };
     let original_size = font_data.len();
 
-    // ~50 CJK chars + ASCII / fullwidth padding (mirrors the
-    // padding subset_font itself applies in production).
     let subtitle_text = "你好世界，这是一个字幕测试。中文字体子集化可以显著减小文件体积！";
-    let mut codepoints: Vec<u32> = subtitle_text.chars().map(|c| c as u32).collect();
-    codepoints.extend(0x0020u32..=0x007Eu32);
-    codepoints.extend(0xFF01u32..=0xFF5Eu32);
-    codepoints.sort();
-    codepoints.dedup();
+    let codepoints = padded_codepoints(subtitle_text.chars().map(u32::from).collect());
 
     // Pick face 0 (works for both single-face .ttf and TTC). If the
     // fixture is a TTC, the numFonts peek bounds the index too.
     let subsetted = subset_with_index(&font_data, 0, &codepoints)
         .expect("subset_with_index should succeed on a real CJK font");
+    subset_tests::verify_characters(&font_data, 0, &subsetted, &codepoints).unwrap();
     let subset_size = subsetted.len();
 
     let ratio = (subset_size as f64 / original_size as f64) * 100.0;
@@ -1028,8 +1012,8 @@ fn subset_with_index_yields_significant_size_reduction_on_cjk() {
 
 #[test]
 fn gpos_retry_classification_uses_the_structured_table_tag() {
-    use fontcull_klippa::SubsetError;
-    use fontcull_skrifa::Tag;
+    use skera::SubsetError;
+    use skrifa::Tag;
 
     assert!(is_gpos_subset_error(&SubsetError::SubsetTableError(
         Tag::new(b"GPOS")
@@ -1116,6 +1100,8 @@ fn subset_cached_font_faces_in_batch() {
         })
         .expect("query cached fonts");
 
+    let sample = [0x20, 0x41, 0x4E2D, 0x3042, 0xAC00];
+    let padded = padded_codepoints(sample.to_vec());
     let mut checked = 0usize;
     let mut failures = Vec::new();
     for row in rows {
@@ -1132,9 +1118,17 @@ fn subset_cached_font_faces_in_batch() {
                 continue;
             }
         };
-        let codepoints = [0x20, 0x41, 0x4E2D, 0x3042, 0xAC00];
-        if let Err(error) = subset_with_index(&font_data, face_index, &codepoints) {
-            failures.push(format!("{path}#{face_index}: {error}"));
+        for points in [sample.as_slice(), padded.as_slice()] {
+            let result = subset_with_index(&font_data, face_index, points).and_then(|bytes| {
+                subset_tests::verify_characters(&font_data, face_index, &bytes, points)
+            });
+            if let Err(error) = result {
+                failures.push(format!(
+                    "{path}#{face_index} ({} codepoints): {error}",
+                    points.len()
+                ));
+                break;
+            }
         }
         if checked.is_multiple_of(100) {
             eprintln!("subset cache batch progress: {checked} checked from offset {offset}");
@@ -1173,20 +1167,6 @@ fn sample_entry(path: &str, family: &str, index: u32) -> LocalFontEntry {
 
 #[test]
 fn subset_with_index_display_error_carries_diagnostic_context() {
-    // A truncated TTF header (4 magic bytes + 3 noise bytes) fails the
-    // skrifa parser inside fontcull immediately. The IPC return path
-    // formats fontcull errors via `Display` rather than `Debug`
-    // because Debug leaks internal struct fields, table tags, and
-    // byte offsets into the frontend; this test pins the contract
-    // that Display still carries enough context for support
-    // diagnostics — i.e., it isn't a bare "subset failed" string.
-    //
-    // Wrapper prefixes ("Cannot parse font face N:" / "Subset failed
-    // for face N:") guarantee a baseline of context regardless of
-    // fontcull's Display verbosity, so the assertion below also
-    // accepts the prefix text. If a future fontcull upgrade renames
-    // the parse error or strips its Display, this test still pins
-    // that the wrapper-supplied context is intact.
     let truncated: Vec<u8> = vec![0x00, 0x01, 0x00, 0x00, b'A', b'B', b'C'];
     let err = subset_with_index(&truncated, 0, &[0x41])
         .expect_err("malformed TTF should fail subset_with_index at parse time");
@@ -1205,21 +1185,6 @@ fn subset_with_index_display_error_carries_diagnostic_context() {
     assert!(
         has_context,
         "subset error should carry diagnostic context — got: {err}"
-    );
-    // fontcull's unicode-subset error contract — parse
-    // failures must produce a non-empty Display string so downstream
-    // wrappers (subset_with_index, subset_font) can interpolate them
-    // cleanly into the IPC error path. Pre-`00f44ac` this branch
-    // referenced a "subset_font index==0 branch" that no longer
-    // exists (dispatch now keys on `is_ttc_data` magic peek, not
-    // on `font_index == 0`); the comment was archaeology pointing
-    // at a removed code path.
-    let unicode_err = fontcull::subset_font_data_unicode(&truncated, &[0x41], &[])
-        .expect_err("malformed TTF should fail unicode subset")
-        .to_string();
-    assert!(
-        !unicode_err.is_empty(),
-        "fontcull Display must be non-empty"
     );
 }
 
