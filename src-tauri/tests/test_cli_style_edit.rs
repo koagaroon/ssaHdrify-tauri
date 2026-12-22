@@ -259,3 +259,103 @@ fn style_edit_lossy_refusal_preserves_decode_warnings_in_json_report() {
     );
     assert!(!dir.join("damaged_utf8_bom.styled.ass").exists());
 }
+
+#[test]
+fn style_edit_checks_character_round_trips_and_offers_utf8() {
+    for replacement in ["Test¥Font", "Test‾Font", "Test−Font"] {
+        let dir = temp_dir("shift-jis-round-trip");
+        let input = dir.join("original.ass");
+        let sibling = dir.join("original.styled.ass");
+        let mut data = SAMPLE_ASS.replace('\n', "\r\n").into_bytes();
+        data.extend_from_slice(b"; \x82\xa0\r\n");
+        fs::write(&input, &data).unwrap();
+        let args = [
+            "--lang",
+            "en",
+            "--json",
+            "--input-encoding",
+            "shift_jis",
+            "style-edit",
+            "--font-family",
+            replacement,
+        ];
+        for mode in [&["--dry-run"][..], &[][..]] {
+            let output = Command::new(cli_path())
+                .args(args)
+                .args(mode)
+                .arg(&input)
+                .output()
+                .unwrap();
+            let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert!(!output.status.success(), "{report}");
+            assert!(
+                report["results"][0]["error"]
+                    .as_str()
+                    .unwrap()
+                    .contains("UTF-8"),
+                "{report}"
+            );
+            assert!(!sibling.exists());
+        }
+        let output = Command::new(cli_path())
+            .args(args)
+            .args(["--output-encoding", "utf-8"])
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        let text = fs::read_to_string(sibling).unwrap();
+        assert!(text.contains(&format!("Style: Default,{replacement},48,")));
+        assert!(text.ends_with("; \u{3042}\r\n"));
+        assert!(!text.starts_with('\u{feff}'));
+        assert_eq!(fs::read(input).unwrap(), data);
+    }
+}
+
+#[test]
+fn style_edit_preserves_selected_legacy_input_and_sibling_safety() {
+    let dir = temp_dir("gbk-round-trip");
+    let input = dir.join("original.ass");
+    let sibling = dir.join("original.styled.ass");
+    let mut data = SAMPLE_ASS.as_bytes().to_vec();
+    data.extend_from_slice(b"; \xd0\xbb\xd0\xbb\n");
+    fs::write(&input, &data).unwrap();
+    let args = [
+        "style-edit",
+        "--input-encoding",
+        "GBK",
+        "--font-family",
+        "谢谢",
+    ];
+    let first = Command::new(cli_path())
+        .args(args)
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let saved = fs::read(&sibling).unwrap();
+    assert!(
+        saved
+            .windows(4)
+            .filter(|bytes| *bytes == b"\xd0\xbb\xd0\xbb")
+            .count()
+            >= 3
+    );
+    let second = Command::new(cli_path())
+        .args(args)
+        .args(["--output-encoding", "utf-8"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(!second.status.success());
+    assert_eq!(fs::read(sibling).unwrap(), saved);
+    assert_eq!(fs::read(input).unwrap(), data);
+}

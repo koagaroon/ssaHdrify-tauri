@@ -41,7 +41,7 @@ fn first_indexed_entry(font_dir: &Path) -> (PathBuf, app_lib::fonts::LocalFontEn
 
 fn write_ass_for_entry(dir: &Path, name: &str, entry: &app_lib::fonts::LocalFontEntry) -> PathBuf {
     let family = entry.families.first().expect("family name");
-    let bold_flag = if entry.bold { "-1" } else { "0" };
+    let bold_flag = if entry.weight >= 600 { "-1" } else { "0" };
     let italic_flag = if entry.italic { "-1" } else { "0" };
     let content = BASE_ASS
         .replace("__FAMILY__", family)

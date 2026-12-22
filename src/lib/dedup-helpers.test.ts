@@ -1,6 +1,6 @@
 /**
  * dedup-helpers tests — pin the sanitizer contracts that protect the
- * OS-native ask() dialog body from Trojan-Source / smuggled-newline
+ * file confirmation dialog from Trojan-Source / smuggled-newline
  * attacks. The helpers themselves are small; what we pin here is the
  * exact codepoint coverage so a future "simplify" pass can't quietly
  * drop a class without a test failure.
@@ -27,7 +27,7 @@ describe("sanitizeForDialog", () => {
     // original \r\n smuggle.
     //
     // A fan-sub filename with an embedded newline can fake additional
-    // confirm lines in the OS-native dialog body (\r\n smuggle, the
+    // confirm lines in the dialog body (\r\n smuggle, the
     // classic case). \t produces uneven indentation; \0 can truncate
     // Win32 TaskDialog text at the NUL byte; ESC (\x1b) can drive
     // terminal cursor manipulation on stderr surfaces; \x7f (DEL) and

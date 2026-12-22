@@ -55,7 +55,7 @@
 //! instead of needing parallel fixes in each.
 
 use crate::encoding::{
-    read_subtitle_source_revision_inner, read_text_detect_encoding_inner, ALLOWED_TEXT_EXTENSIONS,
+    read_subtitle_source_revision_inner, read_subtitle_with_encoding, ALLOWED_TEXT_EXTENSIONS,
     MAX_TEXT_SIZE,
 };
 use crate::util::{is_reparse_point, validate_ipc_path, validate_output_path};
@@ -523,6 +523,32 @@ fn create_new_and_write_bytes_exclusive(path: &Path, content: &[u8]) -> Result<(
     write_new_file_bytes(path, content, true)
 }
 
+fn decodes_exactly(
+    encoding: &'static encoding_rs::Encoding,
+    mut bytes: &[u8],
+    mut expected: &str,
+) -> bool {
+    use encoding_rs::DecoderResult;
+    let mut decoder = encoding.new_decoder_without_bom_handling();
+    let mut buffer = [0u8; 8192];
+    loop {
+        let (result, read, written) =
+            decoder.decode_to_utf8_without_replacement(bytes, &mut buffer, true);
+        if !expected.as_bytes().starts_with(&buffer[..written])
+            || !expected.is_char_boundary(written)
+        {
+            return false;
+        }
+        expected = &expected[written..];
+        bytes = &bytes[read..];
+        match result {
+            DecoderResult::InputEmpty => return expected.is_empty() && bytes.is_empty(),
+            DecoderResult::Malformed(..) => return false,
+            DecoderResult::OutputFull => {}
+        }
+    }
+}
+
 fn encode_text_preserving_source(
     content: &str,
     encoding_id: &str,
@@ -572,9 +598,13 @@ fn encode_text_preserving_source(
                 return Err("Source encoding identifier is not canonical".to_string());
             }
             let (encoded, _, had_errors) = encoding.encode(content);
-            if had_errors {
+            // Some legacy mappings (e.g. Shift_JIS U+00A5 -> 0x5C) succeed
+            // without an error but decode to different characters.
+            if had_errors
+                || (encoding != encoding_rs::UTF_8 && !decodes_exactly(encoding, &encoded, content))
+            {
                 return Err(format!(
-                    "The edited text cannot be represented in the original {encoding_id} encoding"
+                    "The edited text cannot be represented in the original {encoding_id} encoding without changing characters. Choose UTF-8 output."
                 ));
             }
             encoded.into_owned()
@@ -730,6 +760,55 @@ pub fn safe_write_style_edit_output_inner(
     content: &str,
     is_allowed: impl Fn(&Path) -> bool,
 ) -> Result<(), String> {
+    write_style_edit_with_encoding(
+        source_path,
+        expected_revision,
+        output_path,
+        content,
+        &StyleEncodingOptions::default(),
+        is_allowed,
+    )
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StyleEncodingOptions {
+    pub input_encoding: Option<String>,
+    pub utf8_output: bool,
+}
+
+impl StyleEncodingOptions {
+    pub fn validate_output(
+        &self,
+        content: &str,
+        source_encoding: &str,
+        had_bom: bool,
+    ) -> Result<(), String> {
+        self.encode(content, source_encoding, had_bom).map(drop)
+    }
+
+    fn encode(
+        &self,
+        content: &str,
+        source_encoding: &str,
+        had_bom: bool,
+    ) -> Result<Vec<u8>, String> {
+        if self.utf8_output {
+            encode_text_preserving_source(content, "UTF-8", false)
+        } else {
+            encode_text_preserving_source(content, source_encoding, had_bom)
+        }
+    }
+}
+
+pub fn write_style_edit_with_encoding(
+    source_path: &str,
+    expected_revision: &str,
+    output_path: &str,
+    content: &str,
+    options: &StyleEncodingOptions,
+    is_allowed: impl Fn(&Path) -> bool,
+) -> Result<(), String> {
     if expected_revision.len() != 64
         || !expected_revision
             .bytes()
@@ -771,7 +850,8 @@ pub fn safe_write_style_edit_output_inner(
     check_scope_allows(&is_allowed, output_ref, "Output")?;
     check_scope_allows_resolved(&is_allowed, output_ref, "Output")?;
 
-    let source = read_text_detect_encoding_inner(source_path, &is_allowed)?;
+    let source =
+        read_subtitle_with_encoding(source_path, options.input_encoding.as_deref(), &is_allowed)?;
     if source.lossy {
         return Err(
             "Source decoding was lossy; refusing to write an irreversible edit".to_string(),
@@ -783,7 +863,7 @@ pub fn safe_write_style_edit_output_inner(
         );
     }
 
-    let bytes = encode_text_preserving_source(content, &source.encoding_id, source.had_bom)?;
+    let bytes = options.encode(content, &source.encoding_id, source.had_bom)?;
     let final_revision = read_subtitle_source_revision_inner(source_path, &is_allowed)?;
     if final_revision != expected_revision.to_ascii_lowercase() {
         return Err(
@@ -1044,13 +1124,15 @@ pub fn safe_write_style_edit_output(
     expected_revision: String,
     output_path: String,
     content: String,
+    encoding_options: Option<StyleEncodingOptions>,
 ) -> Result<(), String> {
     let scope = crate::fs_policy::app_fs_scope(&app)?;
-    safe_write_style_edit_output_inner(
+    write_style_edit_with_encoding(
         &source_path,
         &expected_revision,
         &output_path,
         &content,
+        &encoding_options.unwrap_or_default(),
         move |path| scope.is_allowed(path),
     )
 }
@@ -1556,7 +1638,7 @@ mod tests {
     }
 
     fn read_revision(path: &Path) -> String {
-        read_text_detect_encoding_inner(&path.to_string_lossy(), allow_all)
+        crate::encoding::read_text_detect_encoding_inner(&path.to_string_lossy(), allow_all)
             .unwrap()
             .source_revision
     }
@@ -1699,6 +1781,52 @@ mod tests {
             fs::read(&output).unwrap(),
             [0xFE, 0xFF, 0x00, b'A', 0x00, b'B']
         );
+    }
+
+    #[test]
+    fn style_edit_verifies_round_trip_across_decoder_buffers() {
+        let text = "a".repeat(8191) + &"字幕".repeat(5000);
+        let bytes = encode_text_preserving_source(&text, "Shift_JIS", false).unwrap();
+        assert_eq!(encoding_rs::SHIFT_JIS.decode(&bytes).0, text);
+        let changed = text + "¥";
+        assert!(encode_text_preserving_source(&changed, "Shift_JIS", false).is_err());
+        assert_eq!(
+            encode_text_preserving_source(&changed, "UTF-8", false).unwrap(),
+            changed.as_bytes()
+        );
+    }
+
+    #[test]
+    fn explicit_utf8_output_still_rejects_changed_or_lossy_input() {
+        let dir = temp_dir("style_edit_explicit_utf8");
+        let source = dir.join("episode.ass");
+        let output = dir.join("episode.styled.ass");
+        fs::write(&source, b"first").unwrap();
+        let revision = read_revision(&source);
+        let options = StyleEncodingOptions {
+            input_encoding: Some("UTF-8".into()),
+            utf8_output: true,
+        };
+        for bytes in [b"second".as_slice(), b"bad\xff".as_slice()] {
+            fs::write(&source, bytes).unwrap();
+            let expected = if bytes == b"second" {
+                "Source changed"
+            } else {
+                "lossy"
+            };
+            let err = write_style_edit_with_encoding(
+                &source.to_string_lossy(),
+                &revision,
+                &output.to_string_lossy(),
+                "content",
+                &options,
+                allow_all,
+            )
+            .unwrap_err();
+            assert!(err.contains(expected), "{err}");
+            assert!(!output.exists());
+            assert_eq!(fs::read(&source).unwrap(), bytes);
+        }
     }
 
     #[test]

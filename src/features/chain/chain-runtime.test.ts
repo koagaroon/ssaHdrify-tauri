@@ -52,12 +52,22 @@ describe("runChain — single HDR step", () => {
 
   it("HLG variant matches direct call", () => {
     const plan: ChainPlan = {
-      steps: [{ kind: "hdr", params: { eotf: "HLG", brightness: 4000 } }],
+      steps: [{ kind: "hdr", params: { eotf: "HLG", brightness: 1000 } }],
       outputTemplate: "{name}.hdr.ass",
     };
     const result = runChain({ plan, inputPath: INPUT_PATH, content: ASS_FIXTURE });
-    const expected = processAssContent(ASS_FIXTURE, 4000, "HLG");
+    const expected = processAssContent(ASS_FIXTURE, 1000, "HLG");
     expect(result.content).toBe(expected);
+  });
+
+  it("rejects an HLG step just above the reference peak", () => {
+    const plan: ChainPlan = {
+      steps: [{ kind: "hdr", params: { eotf: "HLG", brightness: 1001 } }],
+      outputTemplate: "{name}.hdr.ass",
+    };
+    expect(() => runChain({ plan, inputPath: INPUT_PATH, content: ASS_FIXTURE })).toThrow(
+      /HLG.*1000/
+    );
   });
 
   it("emits no notes for a single HDR step", () => {

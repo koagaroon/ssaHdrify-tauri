@@ -11,7 +11,9 @@ import { useFileContext } from "../../lib/FileContext";
 import type { Status } from "../../lib/StatusContext";
 import {
   fileNameFromPath,
-  isInferredUtf16,
+  textDecodingWarnings,
+  textDecodingInfo,
+  type TextDecodingInfo,
   outputPathExists,
   pickAssFiles,
   readTextDetectEncoding,
@@ -46,7 +48,7 @@ interface LoadedStyleFile {
   path: string;
   name: string;
   sourceRevision: string;
-  inferredEncodingId?: string;
+  decoding: TextDecodingInfo;
   planner: ReturnType<typeof createStyleDocumentPlanner>;
 }
 
@@ -83,6 +85,8 @@ export function safeFileName(path: string): string {
 
 export function useStyleEditController() {
   const { t } = useI18n();
+  const [inputEncoding, setInputEncoding] = useState("auto");
+  const [utf8Output, setUtf8Output] = useState(false);
   const { styleFiles, setStyleFiles, clearFile, isFileInUse, findLoadedInputConflictKeys } =
     useFileContext();
   const { logs, addLog, clearLogs, logScrollRef } = useLogPanel();
@@ -228,7 +232,7 @@ export function useStyleEditController() {
   }, []);
 
   const ingestPaths = useCallback(
-    async (paths: string[], generation: number) => {
+    async (paths: string[], generation: number, encoding = inputEncoding) => {
       setLastActionResult(null);
       const uniquePaths = filterAndDedupeStyleEditPaths(paths);
       if (uniquePaths.length === 0) {
@@ -255,14 +259,13 @@ export function useStyleEditController() {
         for (const path of uniquePaths) {
           if (generation !== pickGenerationRef.current) return;
           const name = safeFileName(path);
-          const read = await readTextDetectEncoding(path);
+          const read = await readTextDetectEncoding(path, encoding);
           if (generation !== pickGenerationRef.current) return;
           if (read.lossy) {
             throw new Error(t("msg_style_lossy_encoding", name));
           }
-          if (isInferredUtf16(read)) {
-            addLog(t("msg_inferred_utf16", name, read.encodingId), "warn");
-          }
+          const decoding = textDecodingInfo(read);
+          for (const warning of textDecodingWarnings(decoding, name, t)) addLog(warning, "warn");
           aggregateSourceBytes += read.sourceByteLength;
           if (aggregateSourceBytes > STYLE_EDIT_MAX_SOURCE_BYTES) {
             const reachedMb = Math.ceil(aggregateSourceBytes / (1024 * 1024));
@@ -284,7 +287,7 @@ export function useStyleEditController() {
             path,
             name,
             sourceRevision: read.sourceRevision,
-            ...(isInferredUtf16(read) && { inferredEncodingId: read.encodingId }),
+            decoding,
             planner,
           });
         }
@@ -307,8 +310,31 @@ export function useStyleEditController() {
         if (generation === pickGenerationRef.current) setAnalyzing(false);
       }
     },
-    [isFileInUse, setStyleFiles, addLog, t]
+    [isFileInUse, setStyleFiles, inputEncoding, addLog, t]
   );
+
+  const handleInputEncodingChange = async (encoding: string) => {
+    if (busyRef.current || analyzing || writing || encoding === inputEncoding) return;
+    const generation = ++pickGenerationRef.current;
+    setInputEncoding(encoding);
+    // Invalidate the old edit plan even if the new decoder rejects a file.
+    setLoadedFiles([]);
+    setSelectionReady(false);
+    setSelectedRows(new Set());
+    if (!filePaths.length) return;
+    busyRef.current = true;
+    try {
+      await ingestPaths(filePaths, generation, encoding);
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const handleUtf8OutputChange = (enabled: boolean) => {
+    if (busyRef.current || analyzing || writing) return;
+    setUtf8Output(enabled);
+    setLastActionResult(null);
+  };
 
   const handlePickFiles = useCallback(async () => {
     if (busyRef.current || analyzing || writing) return;
@@ -491,15 +517,13 @@ export function useStyleEditController() {
         const target = writableTargets[index]!;
         try {
           const result = target.file.planner.apply(operations, target.selectedRowIds);
-          if (target.file.inferredEncodingId) {
-            addLog(
-              t("msg_inferred_utf16", target.file.name, target.file.inferredEncodingId),
-              "warn"
-            );
+          for (const warning of textDecodingWarnings(target.file.decoding, target.file.name, t)) {
+            addLog(warning, "warn");
           }
           await writeStyleEditOutput({
             sourcePath: target.file.path,
             expectedRevision: target.file.sourceRevision,
+            encodingOptions: { inputEncoding, utf8Output },
             outputPath: target.outputPath,
             content: result.content,
           });
@@ -543,6 +567,8 @@ export function useStyleEditController() {
     }
   }, [
     writeDisabled,
+    inputEncoding,
+    utf8Output,
     preview,
     loadedFiles,
     selectedRows,
@@ -623,6 +649,10 @@ export function useStyleEditController() {
 
   return {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
+    utf8Output,
+    handleUtf8OutputChange,
     filePaths,
     fileNames,
     fileCount,

@@ -61,10 +61,11 @@ tauri-plugin-single-instance = "2.5.3"
 # Rationale documented so a future
 # `cargo update`-style "just bump the pin" decision pauses for the
 # binding audit first.
-deno_core = "=0.414.0"
+deno_core = "=0.415.0"
 clap = { version = "4.6.4", features = ["derive"] }
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "time"] }
-font-kit = "0.14"
+# Share Windows bindings with Tauri and WebView2.
+windows = { version = "0.62.2", features = ["Win32_Graphics_DirectWrite"] }
 once_cell = "1"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 chardetng = "1.0"

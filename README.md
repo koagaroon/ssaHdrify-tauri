@@ -134,6 +134,16 @@ ASS/SSA timing operations follow the `Format:` declaration in `[Events]`, includ
 
 ## 使用方法 | Usage
 
+### 字幕编码与写入确认 / Subtitle Encoding and File Changes
+
+HDR 转换、时间轴偏移、字体嵌入和样式编辑默认逐个文件自动检测编码。短字幕的同一组字节可能对应不同文字，例如简体中文的 GBK 字节也可能是有效的 UTF-8。处理前可打开「预览文字」，逐个检查文件。若出现乱码，请选择正确的「输入编码」再检查预览。手动选择会应用于当前页的整批字幕，编码不同的文件请分批处理。
+
+HDR Convert, Timing Shift, Font Embedding and Style Edit detect each file’s encoding automatically. Short files can be ambiguous. The same bytes can represent Chinese text in GBK and entirely different text in UTF-8. Open **Preview text** to inspect a file. If the text looks wrong, change **Input encoding** and check again. A manual choice applies to the entire batch in that tab. Process files with different encodings separately.
+
+自动检测时，如果只有 1 至 24 个非 ASCII 字节可供判断，程序会提示检查文字。自动检测无法识别所有误判。遇到不符合所选编码的字节或与文件字节顺序标记（BOM）冲突时，不会写入该文件。覆盖文件和原地重命名对话框默认选中「取消」，按 Esc 可取消操作。
+
+Automatic detection warns when a guess relies on only 1–24 non-ASCII bytes. Some incorrect guesses can still look valid. Invalid byte sequences or a conflict with the file’s byte-order mark (BOM) block writing that file. Overwrite and in-place rename confirmations start on **Cancel**. Press Esc to cancel.
+
 ### HDR 色彩转换 / HDR Color Conversion
 
 1. 选择 EOTF 曲线（PQ 或 HLG）/ Select EOTF curve (PQ or HLG)
@@ -149,6 +159,14 @@ ASS/SSA timing operations follow the `Format:` declaration in `[Events]`, includ
 > | EOTF curve        | PQ               | PQ (ST 2084) 用于 HDR10/杜比视界；HLG 用于广播 HDR / PQ for HDR10/Dolby Vision; HLG for broadcast HDR                                                                    |
 > | Target brightness | 203 nits         | SDR 字幕峰值亮度（BT.2408 参考值）。如果字幕太亮就调低，太暗就调高 / Peak SDR subtitle brightness (BT.2408 reference value). Lower it if too bright; raise it if too dim |
 
+HLG 使用 1,000 尼特的参考峰值，目标亮度范围为 1–1,000 尼特。更高的值会让浅灰色变成同一种白色。PQ 的范围为 1–10,000 尼特，两者默认均为 203 尼特。
+
+HLG uses a 1,000-nit reference peak. Set it between 1 and 1,000 nits to avoid turning different light grays into the same white. PQ accepts 1–10,000 nits. Both default to 203 nits.
+
+转换 WebVTT 字幕时会保留嵌套和带类别的粗体、斜体及下划线，例如 `<b.red>` 仍会产生粗体。不会将 CSS 类名转换为颜色。
+
+WebVTT conversion preserves nested bold, italic and underline tags, including tags with classes. For example, `<b.red>` produces bold text. Class names do not set colors.
+
 ### 时间轴偏移 / Timing Shift
 
 1. 选择字幕文件（支持多选）/ Select subtitle files (multi-select supported)
@@ -163,6 +181,10 @@ ASS/SSA timing operations follow the `Format:` declaration in `[Events]`, includ
 3. 主面板会实时显示本地字体来源覆盖情况（覆盖 N / M）和尚未匹配的字体；每个字体都会标注来源（本地 / 缓存 / 系统）和状态（已找到 / 缺失）/ The main panel shows live local-source coverage (Coverage: N / M) and lists any still-missing families; each detected font is tagged with its source (Local / Cache / System) and status (Found / Missing)
 4. 选择输出位置：默认保存到源字幕旁，也可以保存到指定文件夹；指定文件夹模式会将输出平铺到该文件夹，重复输出名会自动跳过 / Choose the output location: save beside each source subtitle by default, or save into a chosen folder; chosen-folder mode writes flat outputs into that folder and skips duplicate output names
 5. 点击「嵌入已选字体」，将子集化后的字体数据写入 `.embedded.ass` 输出文件 / Click **Embed Selected Fonts** to write the subset font data into `.embedded.ass` output files
+
+字体匹配保留 ASS 的数字字重，例如 `\b600`（半粗）和 `\b900`（特黑）。Windows 已安装字体通过 DirectWrite 匹配。缺少精确字重时，匹配结果可能是相近字重。嵌入前会检查字体文件大小和修改时间，如果文件已变化，请重新扫描字体来源并重新分析字幕。
+
+SSA HDRify keeps numeric ASS font weights such as `\b600` (Semibold) and `\b900` (Black). DirectWrite matches installed Windows fonts. A nearby weight may be used if the requested face is unavailable. If a font’s size or modification time changes after analysis, rescan the font source and analyze the subtitles again before embedding.
 
 字幕组排版所用的字体往往没有安装在系统中。打开「字体来源 / Font Sources」面板：选择「添加文件夹 / Add Folder」只扫描所选文件夹这一层；选择「添加字体库 / Add Font Library」会扫描所选根目录及其所有子文件夹。这些字体无需安装到系统即可参与匹配。
 
@@ -193,9 +215,9 @@ Skera preserves localized font names and changes in character width across font 
 3. 在预览表中逐行确认旧值和新值；默认勾选所有会发生变化的行，也可以取消任意行 / Review old and new values row by row; every effective change is checked by default, and any row can be cleared
 4. 点击「写入」。输出固定为源文件旁的 `.styled.ass` / `.styled.ssa` 新文件；如果目标已存在，本次不会覆盖它 / Click **Write**. Output is always a new sibling `.styled.ass` / `.styled.ssa` file; an existing target is never overwritten
 
-编辑器只修改样式表中的 `Fontname` 和 `Fontsize` 字段，并按文件自己的 `Format:` 列顺序解析。它不会全局替换对话或注释文字，也不会更改行内 `\fn` / `\fs` 覆盖标签。输出保留源文件的受支持文本编码、BOM（字节顺序标记）和换行符；如果源文件在预览后发生变化，安全写入会拒绝继续执行这个已过期的写入计划。
+编辑器只修改样式表中的 `Fontname` 和 `Fontsize` 字段，并按文件自己的 `Format:` 列顺序解析。它不会全局替换对话或注释文字，也不会更改行内 `\fn` / `\fs` 覆盖标签。默认保留原编码、字节顺序标记和换行符。若写入后重新读取会改变字符，程序会拒绝写入，可改选「输出编码」中的 UTF-8（无 BOM）。预览后源文件如有变化，需重新预览。
 
-The editor changes only `Fontname` and `Fontsize` fields in the style table and follows each file's own `Format:` column order. It does not globally replace dialogue or comment text, and it leaves inline `\fn` / `\fs` override tags untouched. Output preserves the source's supported text encoding, byte-order mark (BOM), and line endings; if a source changes after preview, the safe writer rejects the stale plan.
+The editor changes only `Fontname` and `Fontsize` fields in the style table and follows each file's own `Format:` column order. It does not globally replace dialogue or comment text, and it leaves inline `\fn` / `\fs` override tags untouched. By default the editor preserves the source encoding, byte-order mark and line endings. It checks that the saved bytes would decode back to exactly the edited text before writing. If a character would change, choose **UTF-8 without BOM** under **Output encoding**. Preview again if the source changes.
 
 > [!NOTE]
 > 样式编辑同时提供桌面端预览和独立 CLI 子命令 `ssahdrify-cli style-edit`（不属于 `chain`）。每个源文件上限为 50 MiB；桌面端单次选择上限为 500 个文件、200 MiB 源文件字节、内存中保留的 200 MiB 解码文本和 2,000 个 Style 行，超过任一上限时会拒绝整个选择，以保证写入前的预览完整。
@@ -234,6 +256,12 @@ Placeholders such as `<font-folder>` and `<series-folder>` stand for real paths 
 ```bash
 # HDR 色彩转换（PQ 曲线）/ HDR conversion (PQ curve)
 ssahdrify-cli hdr --eotf pq input.ass
+
+# 指定简体中文编码 / Read a Simplified Chinese subtitle as GBK
+ssahdrify-cli --input-encoding GBK shift --offset +500ms input.srt
+
+# 另存为无 BOM 的 UTF-8 / Save the edited copy as UTF-8 without a BOM
+ssahdrify-cli style-edit --font-family "Arial" --output-encoding utf-8 input.ass
 
 # 时间轴偏移 +500ms / Timing shift +500ms
 ssahdrify-cli shift --offset +500ms input.ass
@@ -290,6 +318,10 @@ The GUI protects loaded subtitle sources, and the CLI protects inputs selected f
 
 `shift --map <FILE>` uses a read-only timing-map file; it does not run Sushi, alass, FFmpeg, or any audio auto-sync helper. JSON can look like `{"rules":[{"start":"00:00:00.000","end":"00:05:00.000","offset":"+1s","label":"opening"},{"startMs":5000,"offsetMs":-500}]}`. A simple CSV shape is also accepted: `start,end,offset,label,enabled`, for example `00:00:00.000,00:05:00.000,+1s,opening,true`. `start` is inclusive, `end` is exclusive, and overlapping rules use the first matching row in file order. The map is parsed and validated before batch processing starts; if validation fails, no subtitles are written.
 
+`style-edit --output-encoding original` 保留源文件编码（默认），`--output-encoding utf-8` 输出无 BOM 的 UTF-8。`--dry-run` 也会检查字符能否完整保留。
+
+`style-edit --output-encoding original` keeps the input encoding by default. Use `--output-encoding utf-8` for UTF-8 without a BOM. A dry run also checks character preservation.
+
 ### 全部子命令 | All Subcommands
 
 每个子命令都可通过 `--help` 查看完整参数。
@@ -315,18 +347,19 @@ ssahdrify-cli licenses       --help
 
 ### 全局选项 | Global Options
 
-| 选项 / Option         | 说明 / Description                                                                                                                                                                                                                                               |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--lang <en\|zh>`     | 输出语言；不指定时按系统区域设置自动检测（zh\* → zh，否则 en）/ Output language; auto-detected from OS locale when omitted (zh\* → zh, otherwise en)                                                                                                             |
-| `--json`              | 为支持的子命令输出机器可读 JSON 报告；详见下方 JSON 模式 / Emit machine-readable JSON for supported subcommands; see JSON Mode below                                                                                                                             |
-| `--verbose`           | 显示更详细的进度 / Show more detailed progress                                                                                                                                                                                                                   |
-| `--quiet`             | 隐藏常规进度和逐文件文本警告；JSON 报告保留警告字段 / Suppress normal progress and per-file text warnings; JSON reports retain warning fields                                                                                                                    |
-| `--dry-run`           | 预览计划执行的操作，不写入文件 / Preview planned work without writing files                                                                                                                                                                                      |
-| `--overwrite`         | 允许覆盖已存在的输出文件 / Replace existing output files instead of skipping                                                                                                                                                                                     |
-| `--output-dir <DIR>`  | 将输出重定向到指定目录 / Redirect output to a specific directory                                                                                                                                                                                                 |
-| `--no-cache`          | 跳过本次运行的字体缓存；缓存文件本身保持不变 / Skip the font cache for this run; leave the cache file untouched                                                                                                                                                  |
-| `--cache-file <PATH>` | 使用指定缓存文件路径，覆盖默认路径（见下方缓存位置） / Use a specific cache file path instead of the OS default (see Cache Location below)                                                                                                                       |
-| `--fail-fast`         | 任一文件失败即停止处理后续输入；已成功写出的文件会保留，失败输入的目标位置可能残留未完整写入的文件 / Abort the batch on the first failed file; previously-succeeded outputs are kept, but the failed input may leave a partial-write artifact at its destination |
+| 选项 / Option              | 说明 / Description                                                                                                                                                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--lang <en\|zh>`          | 输出语言；不指定时按系统区域设置自动检测（zh\* → zh，否则 en）/ Output language; auto-detected from OS locale when omitted (zh\* → zh, otherwise en)                                                                                                             |
+| `--json`                   | 为支持的子命令输出机器可读 JSON 报告；详见下方 JSON 模式 / Emit machine-readable JSON for supported subcommands; see JSON Mode below                                                                                                                             |
+| `--verbose`                | 显示更详细的进度 / Show more detailed progress                                                                                                                                                                                                                   |
+| `--quiet`                  | 隐藏常规进度和逐文件文本警告；JSON 报告保留警告字段 / Suppress normal progress and per-file text warnings; JSON reports retain warning fields                                                                                                                    |
+| `--dry-run`                | 预览计划执行的操作，不写入文件 / Preview planned work without writing files                                                                                                                                                                                      |
+| `--overwrite`              | 允许覆盖已存在的输出文件 / Replace existing output files instead of skipping                                                                                                                                                                                     |
+| `--output-dir <DIR>`       | 将输出重定向到指定目录 / Redirect output to a specific directory                                                                                                                                                                                                 |
+| `--input-encoding <LABEL>` | 字幕输入编码，默认 `auto`。用于 `chain` 时请放在子命令前，不影响时间映射文件 / Subtitle input encoding, default `auto`. Place before `chain`. Timing maps are unaffected.                                                                                        |
+| `--no-cache`               | 跳过本次运行的字体缓存；缓存文件本身保持不变 / Skip the font cache for this run; leave the cache file untouched                                                                                                                                                  |
+| `--cache-file <PATH>`      | 使用指定缓存文件路径，覆盖默认路径（见下方缓存位置） / Use a specific cache file path instead of the OS default (see Cache Location below)                                                                                                                       |
+| `--fail-fast`              | 任一文件失败即停止处理后续输入；已成功写出的文件会保留，失败输入的目标位置可能残留未完整写入的文件 / Abort the batch on the first failed file; previously-succeeded outputs are kept, but the failed input may leave a partial-write artifact at its destination |
 
 > **JSON 模式 | JSON Mode**
 >
@@ -343,6 +376,10 @@ ssahdrify-cli licenses       --help
 > `--json` 按 RFC 8259 输出；BiDi 控制符（U+200E/U+202E 等）、零宽字符，以及 U+2028/U+2029 行分隔符在 JSON 字符串中都是合法字符，因此不会额外转义。如果用 `jq -r` 将 `.input` / `.output` 等字段还原后再插入到终端（例如 `echo`、提示符或其他 CLI 参数），恶意构造的文件名可能影响终端显示。下游脚本应在终端输出边界自行过滤（如 jq 的 `gsub` 或 shell 包装工具）。CLI 自身的常规文本输出（未启用 `--json`）已在所有打印点调用 `sanitize_for_display`，不受此问题影响。
 >
 > `--json` output follows RFC 8259, but BiDi format characters (U+200E/U+202E etc.), zero-width characters, and the U+2028/U+2029 line separators are valid in JSON strings and are not additionally escaped. If you use `jq -r` to restore fields such as `.input` / `.output` and then insert or interpolate those values into a terminal (`echo`, prompts, or another CLI's arguments), crafted filenames may affect terminal display. Downstream scripts should sanitize at the terminal output boundary (for example with jq's `gsub` or a wrapping shell tool). The CLI's own human-readable output (without `--json`) already passes every print site through `sanitize_for_display` and is not affected.
+
+字体诊断的 JSON 字段 `weight` 是请求的数字字重。为兼容旧脚本，`bold` 字段仍保留，字重达到 600 时为真。
+
+Font diagnostics include the requested numeric `weight` in JSON. The existing `bold` field remains available and is true at weights of 600 and above.
 
 ### 诊断输出 | Diagnostics
 
@@ -440,7 +477,7 @@ At startup, `embed` validates each cached source's directory inventory and candi
 - 单个字体文件的扫描/子集化读取上限为 **64 MiB**；超过会被拒绝并报告错误。
 - 递归扫描不会跟随符号链接、Windows junction 或其他 reparse point（重解析点），从而避免越过所选字体库根目录或形成目录循环。
 - GUI 和 CLI 各自使用独立缓存文件，避免 SQLite 锁竞争；同一个可执行文件同一时间只会打开一个缓存文件（默认路径或 `--cache-file` 覆盖路径）。当 `chain` 包含 `embed` 步骤时，会以只读方式读取持久化缓存（遵循 `--no-cache` 与 `--cache-file`，检测到漂移时自动回退且不修改缓存文件）；不包含 `embed` 步骤的 `chain` 会提示缓存参数不生效。
-- 字体缓存目前使用格式版本 7，不会自动迁移旧缓存。v1.7.1 及更早版本的缓存可能包含缺少恢复标记的不完整扫描结果，因此需要明确重建一次：GUI 用户应选择「清除缓存」后重新添加字体来源；CLI 用户应删除命令报告的不兼容缓存文件，再使用自己的 `--font-dir` 或 `--recursive-font-dir` 来源运行 `refresh-fonts`。旧缓存不会被静默改写。
+- 字体缓存格式版本 8 会记录数字字重。旧缓存缺少该信息，程序不会自动改写。请先记下字体来源。图形界面中选择「清除缓存」后重新添加来源。命令行用户可先将程序报告的不兼容缓存文件移到别处，再用 `refresh-fonts` 和 `--font-dir` 或 `--recursive-font-dir` 重建。重建只影响字体索引，不会删除字体文件。
 
 - `--font-dir` and GUI **Add Folder** always scan one level; only `--recursive-font-dir` and **Add Font Library** recurse. The same root can be tracked independently in both scopes.
 - The font cache tracks at most 256 sources. A recursive scan is also bounded to 4096 real directories, 64 levels, 50,000 candidate font files, 128 GiB of candidate-file data, and 200,000 directory entries.
@@ -448,7 +485,7 @@ At startup, `embed` validates each cached source's directory inventory and candi
 - A single font file is capped at **64 MiB** for scanning/subsetting; larger files are refused with an error.
 - Recursive scans do not follow symbolic links, Windows junctions, or other reparse points, which prevents traversal outside the chosen library root and directory cycles.
 - GUI and CLI use separate cache files to avoid SQLite lock contention; a single binary opens exactly one cache at a time (default path or `--cache-file` override). When `chain` includes an `embed` step, it consults the persistent cache in read-only mode (honoring `--no-cache` and `--cache-file` and falling back on drift without mutating the cache); chains without an `embed` step report those flags as inert.
-- The font cache now uses format version 7 and does not migrate older caches automatically. Caches from v1.7.1 or earlier may contain incomplete scans without a recovery marker, so they need one explicit rebuild: GUI users should choose **Clear cache** and add their font sources again; CLI users should remove the incompatible cache file reported by the command, then run `refresh-fonts` with their own `--font-dir` or `--recursive-font-dir` sources. The old cache is not silently rewritten.
+- Font cache format 8 records numeric weights. Older indexes lack this information and are left intact. Note your source folders before rebuilding. In the GUI choose **Clear cache**, then add the sources again. For the CLI, move the reported incompatible cache file aside, then run `refresh-fonts` with `--font-dir` or `--recursive-font-dir`. Rebuilding the index leaves font files untouched.
 
 ---
 
@@ -674,7 +711,7 @@ Before installing dependencies, run `node scripts/check-npm-install.mjs` directl
 │  Shared TypeScript modules                                                   │
 │  - GUI: HDR, Shift, Embed, Rename, and Style Edit                            │
 │  - CLI: HDR, Shift, Embed, Rename, Style Edit, and Chain                     │
-│  - Color.js (PQ/HLG color math), ass-compiler (font collection)              │
+│  - Color.js (PQ/HLG color math), shared ASS font collector                   │
 │  - Custom subtitle parser, fan-sub regex pairing engine                      │
 └──────────────┬───────────────────────────────────────┬───────────────────────┘
                │                                       │
@@ -698,7 +735,7 @@ Before installing dependencies, run `node scripts/check-npm-install.mjs` directl
                                     │
 ┌───────────────────────────────────┴──────────────────────────────────────────┐
 │  Shared Rust crates                                                          │
-│  - font-kit (system font discovery + matching)                               │
+│  - DirectWrite (installed Windows font matching)                             │
 │  - Skera (subsetting) and Skrifa (font metadata)                             │
 │  - chardetng + encoding_rs (encoding detection + conversion)                 │
 │  - serde / serde_json (serialization)                                        │
@@ -763,33 +800,32 @@ The tables below list the main direct dependencies and bundled assets. For the f
 
 #### 运行时依赖（随应用分发）| Runtime (shipped with the application)
 
-| 组件 / Component                                                             | 许可证 / License                                                                                                                                                  | 用途 / Usage                                                                                                   |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [Tauri](https://tauri.app/)                                                  | Apache-2.0 OR MIT                                                                                                                                                 | 桌面应用框架 / Desktop app framework                                                                           |
-| [Tauri plugins](https://v2.tauri.app/plugin/)                                | Apache-2.0 OR MIT                                                                                                                                                 | 对话框、文件访问、日志和单实例启动保护 / Dialog, filesystem, logging, and single-instance startup protection   |
-| [React](https://react.dev/) / React DOM                                      | MIT                                                                                                                                                               | UI 框架 / UI framework                                                                                         |
-| [React Window](https://github.com/bvaughn/react-window)                      | MIT                                                                                                                                                               | 大列表虚拟滚动 / Virtualized large lists                                                                       |
-| [Color.js](https://colorjs.io/)                                              | MIT                                                                                                                                                               | HDR 色彩空间转换 (PQ/HLG) / HDR color space conversion                                                         |
-| [ass-compiler](https://github.com/weizhenye/ass-compiler)                    | MIT                                                                                                                                                               | ASS 字幕解析（字体收集）/ ASS subtitle parsing for font collection                                             |
-| [entities](https://github.com/fb55/entities)                                 | BSD-2-Clause                                                                                                                                                      | WebVTT 文本字符引用解码（GUI 与 CLI）/ WebVTT text character-reference decoding (GUI and CLI)                  |
-| [font-kit](https://github.com/servo/font-kit)                                | MIT OR Apache-2.0                                                                                                                                                 | Windows 系统字体发现 (Rust) / Windows system font discovery                                                    |
-| [Fontations](https://github.com/googlefonts/fontations)                      | MIT OR Apache-2.0                                                                                                                                                 | 字体子集化及字体数据读写 / Font subsetting, reading and writing with Skera, Skrifa, read-fonts and write-fonts |
-| [chardetng](https://github.com/hsivonen/chardetng)                           | MIT OR Apache-2.0                                                                                                                                                 | 编码检测 (Firefox 引擎) / Encoding detection (Firefox's engine)                                                |
-| [encoding_rs](https://github.com/hsivonen/encoding_rs)                       | (Apache-2.0 OR MIT) AND BSD-3-Clause                                                                                                                              | 编码转换 / Encoding conversion                                                                                 |
-| [rusqlite / libsqlite3-sys](https://github.com/rusqlite/rusqlite)            | [MIT](src/assets/licenses/native-notices.txt)                                                                                                                     | 字体缓存和本地字体索引的 Rust 绑定 / Rust bindings for the font cache and local font index                     |
-| [SQLite](https://sqlite.org/)                                                | [公有领域 / Public domain](https://sqlite.org/copyright.html)                                                                                                     | 随可执行文件静态编译的缓存数据库 / Cache database statically compiled into the executables                     |
-| [serde](https://serde.rs/) / serde_json                                      | MIT OR Apache-2.0                                                                                                                                                 | Rust 序列化 / Rust serialization                                                                               |
-| [deno_core](https://github.com/denoland/deno)                                | MIT                                                                                                                                                               | 嵌入式 V8 JS 运行时（CLI）/ Embedded V8 JS runtime (CLI)                                                       |
-| [V8](https://v8.dev/)                                                        | BSD-3-Clause + [third-party licenses](src/assets/licenses/native-notices.txt)                                                                                     | JavaScript 引擎（经 deno_core 嵌入，CLI）/ JavaScript engine via deno_core (CLI)                               |
-| [LLVM libc](https://libc.llvm.org/)                                          | [Apache-2.0 WITH LLVM-exception](src/assets/licenses/native-sources/V8-libc-LICENSE.TXT.txt)                                                                      | V8 数学函数（CLI）/ V8 math functions (CLI)                                                                    |
-| [clap](https://github.com/clap-rs/clap)                                      | MIT OR Apache-2.0                                                                                                                                                 | CLI 参数解析（CLI）/ CLI argument parsing (CLI)                                                                |
-| [env_logger](https://github.com/rust-cli/env_logger)                         | MIT OR Apache-2.0                                                                                                                                                 | CLI 日志后端（输出到 stderr）/ CLI logging backend on stderr (CLI)                                             |
-| [sys-locale](https://github.com/1Password/sys-locale)                        | MIT OR Apache-2.0                                                                                                                                                 | OS 区域设置检测（驱动 `--lang` 自动检测，CLI）/ OS locale detection driving `--lang` auto (CLI)                |
-| [base64](https://github.com/marshallpierce/rust-base64)                      | MIT OR Apache-2.0                                                                                                                                                 | Rust 侧字体载荷 base64 编码 / Base64 encoding for Rust-side font payloads                                      |
-| [unicode-normalization](https://github.com/unicode-rs/unicode-normalization) | ([MIT](src/assets/licenses/unicode-normalization-LICENSE-MIT.txt) OR Apache-2.0) AND [Unicode-3.0](src/assets/licenses/unicode-normalization-LICENSE-UNICODE.txt) | Unicode 路径 / 输出键规范化 / Unicode path and output-key normalization                                        |
-| [sha2](https://github.com/RustCrypto/hashes)                                 | MIT OR Apache-2.0                                                                                                                                                 | 样式编辑源文件 SHA-256 修订指纹 / SHA-256 source-revision fingerprints for Style Edit                          |
-| [rfd](https://github.com/PolyMeilex/rfd)                                     | MIT                                                                                                                                                               | 启动失败时的原生错误对话框 / Native error dialog for startup failures                                          |
-| [Feather Icons](https://github.com/feathericons/feather)                     | [MIT](src/assets/licenses/feather-LICENSE.txt)                                                                                                                    | 主题切换等内联界面图标 / Inline interface glyphs, including the theme toggle                                   |
+| 组件 / Component                                                             | 许可证 / License                                                                                                                                                  | 用途 / Usage                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Tauri](https://tauri.app/)                                                  | Apache-2.0 OR MIT                                                                                                                                                 | 桌面应用框架 / Desktop app framework                                                                                                                                                                                             |
+| [Tauri plugins](https://v2.tauri.app/plugin/)                                | Apache-2.0 OR MIT                                                                                                                                                 | 对话框、文件访问、日志和单实例启动保护 / Dialog, filesystem, logging, and single-instance startup protection                                                                                                                     |
+| [React](https://react.dev/) / React DOM                                      | MIT                                                                                                                                                               | UI 框架 / UI framework                                                                                                                                                                                                           |
+| [React Window](https://github.com/bvaughn/react-window)                      | MIT                                                                                                                                                               | 大列表虚拟滚动 / Virtualized large lists                                                                                                                                                                                         |
+| [Color.js](https://colorjs.io/)                                              | MIT                                                                                                                                                               | HDR 色彩空间转换 (PQ/HLG) / HDR color space conversion                                                                                                                                                                           |
+| [entities](https://github.com/fb55/entities)                                 | BSD-2-Clause                                                                                                                                                      | WebVTT 文本字符引用解码（GUI 与 CLI）/ WebVTT text character-reference decoding (GUI and CLI)                                                                                                                                    |
+| [windows-rs](https://github.com/microsoft/windows-rs)                        | MIT OR Apache-2.0                                                                                                                                                 | 通过 Windows 自带的 [DirectWrite](https://learn.microsoft.com/windows/win32/directwrite/direct-write-portal) 查找系统字体 / Rust bindings for installed font matching through Windows DirectWrite. Windows supplies DirectWrite. |
+| [Fontations](https://github.com/googlefonts/fontations)                      | MIT OR Apache-2.0                                                                                                                                                 | 字体子集化及字体数据读写 / Font subsetting, reading and writing with Skera, Skrifa, read-fonts and write-fonts                                                                                                                   |
+| [chardetng](https://github.com/hsivonen/chardetng)                           | MIT OR Apache-2.0                                                                                                                                                 | 编码检测 (Firefox 引擎) / Encoding detection (Firefox's engine)                                                                                                                                                                  |
+| [encoding_rs](https://github.com/hsivonen/encoding_rs)                       | (Apache-2.0 OR MIT) AND BSD-3-Clause                                                                                                                              | 编码转换 / Encoding conversion                                                                                                                                                                                                   |
+| [rusqlite / libsqlite3-sys](https://github.com/rusqlite/rusqlite)            | [MIT](src/assets/licenses/native-notices.txt)                                                                                                                     | 字体缓存和本地字体索引的 Rust 绑定 / Rust bindings for the font cache and local font index                                                                                                                                       |
+| [SQLite](https://sqlite.org/)                                                | [公有领域 / Public domain](https://sqlite.org/copyright.html)                                                                                                     | 随可执行文件静态编译的缓存数据库 / Cache database statically compiled into the executables                                                                                                                                       |
+| [serde](https://serde.rs/) / serde_json                                      | MIT OR Apache-2.0                                                                                                                                                 | Rust 序列化 / Rust serialization                                                                                                                                                                                                 |
+| [deno_core](https://github.com/denoland/deno)                                | MIT                                                                                                                                                               | 嵌入式 V8 JS 运行时（CLI）/ Embedded V8 JS runtime (CLI)                                                                                                                                                                         |
+| [V8](https://v8.dev/)                                                        | BSD-3-Clause + [third-party licenses](src/assets/licenses/native-notices.txt)                                                                                     | JavaScript 引擎（经 deno_core 嵌入，CLI）/ JavaScript engine via deno_core (CLI)                                                                                                                                                 |
+| [LLVM libc](https://libc.llvm.org/)                                          | [Apache-2.0 WITH LLVM-exception](src/assets/licenses/native-sources/V8-libc-LICENSE.TXT.txt)                                                                      | V8 数学函数（CLI）/ V8 math functions (CLI)                                                                                                                                                                                      |
+| [clap](https://github.com/clap-rs/clap)                                      | MIT OR Apache-2.0                                                                                                                                                 | CLI 参数解析（CLI）/ CLI argument parsing (CLI)                                                                                                                                                                                  |
+| [env_logger](https://github.com/rust-cli/env_logger)                         | MIT OR Apache-2.0                                                                                                                                                 | CLI 日志后端（输出到 stderr）/ CLI logging backend on stderr (CLI)                                                                                                                                                               |
+| [sys-locale](https://github.com/1Password/sys-locale)                        | MIT OR Apache-2.0                                                                                                                                                 | OS 区域设置检测（驱动 `--lang` 自动检测，CLI）/ OS locale detection driving `--lang` auto (CLI)                                                                                                                                  |
+| [base64](https://github.com/marshallpierce/rust-base64)                      | MIT OR Apache-2.0                                                                                                                                                 | Rust 侧字体载荷 base64 编码 / Base64 encoding for Rust-side font payloads                                                                                                                                                        |
+| [unicode-normalization](https://github.com/unicode-rs/unicode-normalization) | ([MIT](src/assets/licenses/unicode-normalization-LICENSE-MIT.txt) OR Apache-2.0) AND [Unicode-3.0](src/assets/licenses/unicode-normalization-LICENSE-UNICODE.txt) | Unicode 路径 / 输出键规范化 / Unicode path and output-key normalization                                                                                                                                                          |
+| [sha2](https://github.com/RustCrypto/hashes)                                 | MIT OR Apache-2.0                                                                                                                                                 | 样式编辑源文件 SHA-256 修订指纹 / SHA-256 source-revision fingerprints for Style Edit                                                                                                                                            |
+| [rfd](https://github.com/PolyMeilex/rfd)                                     | MIT                                                                                                                                                               | 启动失败时的原生错误对话框 / Native error dialog for startup failures                                                                                                                                                            |
+| [Feather Icons](https://github.com/feathericons/feather)                     | [MIT](src/assets/licenses/feather-LICENSE.txt)                                                                                                                    | 主题切换等内联界面图标 / Inline interface glyphs, including the theme toggle                                                                                                                                                     |
 
 构建使用锁定的 `libsqlite3-sys` 发布包，将 SQLite 静态编译进两个可执行文件；无需单独安装 SQLite。[SQLite 来源记录](src-tauri/sqlite-bundle.json) 将包的校验值与实际内置的 SQLite 源码及绑定关联起来。两个可执行文件的离线许可声明均包含 Rust 绑定的完整 MIT 许可文本和 SQLite 的公有领域说明。
 
@@ -834,17 +870,18 @@ Vite 和 Rolldown 生成的运行时辅助代码会进入 GUI 前端，esbuild �
 
 Runtime helper code generated by Vite and Rolldown is included in the GUI frontend, and esbuild's helpers are included in the CLI engine. The offline notices retain the full license texts for all three tools and Rolldown's included third-party code. The table below describes each tool's role.
 
-| 组件 / Component                                   | 许可证 / License  | 用途 / Usage                                                                                     |
-| -------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
-| [Tailwind CSS](https://tailwindcss.com/)           | MIT               | CSS 工具框架 / CSS utility framework                                                             |
-| [TypeScript](https://www.typescriptlang.org/)      | Apache-2.0        | TypeScript 7 发布检查 + TypeScript 6 API 兼容层 / TS7 release gate + TS6 API compatibility layer |
-| [Vite](https://vite.dev/)                          | MIT               | 构建工具 / Build tool                                                                            |
-| [Rolldown](https://rolldown.rs/)                   | MIT               | 前端打包与运行时辅助代码 / Frontend bundling and runtime helpers                                 |
-| [Tauri CLI](https://tauri.app/)                    | MIT OR Apache-2.0 | Tauri 构建入口 / Tauri build entry point                                                         |
-| [ESLint](https://eslint.org/)                      | MIT               | 代码检查 / Linting                                                                               |
-| [Stylelint](https://stylelint.io/)                 | MIT               | CSS 代码检查 / CSS linting                                                                       |
-| [Prettier](https://prettier.io/)                   | MIT               | 代码格式化 / Code formatter                                                                      |
-| [Vitest](https://vitest.dev/)                      | MIT               | 单元测试 / Unit testing                                                                          |
-| [js-base64](https://github.com/dankogai/js-base64) | BSD-3-Clause      | 测试侧 base64 wire-format 编码 / Test-side base64 wire-format encoding                           |
-| [esbuild](https://esbuild.github.io/)              | MIT               | 为 CLI 嵌入打包 engine.js / Bundles engine.js for CLI embedding                                  |
-| [GitHub Actions](https://github.com/actions)       | MIT               | CI 检出、Node 配置、缓存和依赖审查 / CI checkout, Node setup, caching, and dependency review     |
+| 组件 / Component                                          | 许可证 / License  | 用途 / Usage                                                                                                                  |
+| --------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [ass-compiler](https://github.com/weizhenye/ass-compiler) | MIT               | 仅用于类型和测试对照。应用使用内部 ASS 字体收集器 / Types and test comparisons only. The app uses its own ASS font collector. |
+| [Tailwind CSS](https://tailwindcss.com/)                  | MIT               | CSS 工具框架 / CSS utility framework                                                                                          |
+| [TypeScript](https://www.typescriptlang.org/)             | Apache-2.0        | TypeScript 7 发布检查 + TypeScript 6 API 兼容层 / TS7 release gate + TS6 API compatibility layer                              |
+| [Vite](https://vite.dev/)                                 | MIT               | 构建工具 / Build tool                                                                                                         |
+| [Rolldown](https://rolldown.rs/)                          | MIT               | 前端打包与运行时辅助代码 / Frontend bundling and runtime helpers                                                              |
+| [Tauri CLI](https://tauri.app/)                           | MIT OR Apache-2.0 | Tauri 构建入口 / Tauri build entry point                                                                                      |
+| [ESLint](https://eslint.org/)                             | MIT               | 代码检查 / Linting                                                                                                            |
+| [Stylelint](https://stylelint.io/)                        | MIT               | CSS 代码检查 / CSS linting                                                                                                    |
+| [Prettier](https://prettier.io/)                          | MIT               | 代码格式化 / Code formatter                                                                                                   |
+| [Vitest](https://vitest.dev/)                             | MIT               | 单元测试 / Unit testing                                                                                                       |
+| [js-base64](https://github.com/dankogai/js-base64)        | BSD-3-Clause      | 测试侧 base64 wire-format 编码 / Test-side base64 wire-format encoding                                                        |
+| [esbuild](https://esbuild.github.io/)                     | MIT               | 为 CLI 嵌入打包 engine.js / Bundles engine.js for CLI embedding                                                               |
+| [GitHub Actions](https://github.com/actions)              | MIT               | CI 检出、Node 配置、缓存和依赖审查 / CI checkout, Node setup, caching, and dependency review                                  |

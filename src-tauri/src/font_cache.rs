@@ -47,7 +47,11 @@ use types::*;
 /// real directory whose complete snapshot could not be read; the latter is
 /// conservatively treated as modified so stale rows are not trusted silently.
 pub fn try_modified_at(path: &Path) -> Option<i64> {
-    let modified = std::fs::metadata(path).ok()?.modified().ok()?;
+    metadata_modified_at(&std::fs::metadata(path).ok()?)
+}
+
+pub(crate) fn metadata_modified_at(metadata: &std::fs::Metadata) -> Option<i64> {
+    let modified = metadata.modified().ok()?;
     // pre-epoch mtimes previously fell through
     // `.unwrap_or(0)` and returned `Some(0)`, but the caller contract
     // (every drift / Phase-1 / Phase-3 stat site) requires `None` for
@@ -164,7 +168,8 @@ fn reject_cache_reparse_paths(cache_path: &Path) -> Result<(), CacheError> {
 /// git-describe-derived build_id in cache_meta alongside the
 /// version number to catch unbumped semantic shifts.
 // Version 6 can contain incomplete scans whose read failures left no recovery marker.
-pub const SCHEMA_VERSION: i32 = 7;
+// Version 8 stores OpenType weights. A version 7 bold flag cannot recover the original weight.
+pub const SCHEMA_VERSION: i32 = 8;
 
 const KEY_KIND_FAMILY: i32 = 0;
 const KEY_KIND_FACE_ALIAS: i32 = 1;
@@ -184,9 +189,9 @@ const FAMILY_LOOKUP_SQL: &str =
      INNER JOIN cached_sources s \
        ON s.source_root = f.source_root AND s.scope = f.scope \
      WHERE k.family_name_key = ?1 \
-       AND ((k.key_kind = ?2 AND k.bold = ?3 AND k.italic = ?4) \
-            OR (k.key_kind = ?5 AND k.bold = 0 AND k.italic = 0)) \
-     ORDER BY k.key_kind ASC, s.scope ASC, s.source_order DESC, \
+       AND ((k.key_kind = ?2 AND k.weight BETWEEN 1 AND 1000 AND (k.weight >= 600) = (?3 >= 600) AND k.italic = ?4) \
+            OR (k.key_kind = ?5 AND k.weight = 0 AND k.italic = 0)) \
+     ORDER BY k.key_kind ASC, abs(k.weight - ?3), s.scope ASC, s.source_order DESC, \
               k.font_path ASC, k.face_index ASC \
      LIMIT ?6";
 

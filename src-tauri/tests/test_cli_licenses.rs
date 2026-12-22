@@ -61,7 +61,7 @@ fn licenses_prints_complete_embedded_notices_without_touching_cache_or_output_pa
     }
     for required in [
         "Native dependency notices — x86_64-pc-windows-msvc",
-        "deno_core 0.414.0",
+        "deno_core 0.415.0",
         "v8 158.1.0",
         "V8-libc-LICENSE.TXT.txt",
         "Copyright Joyent, Inc. and other Node contributors.",

@@ -25,6 +25,48 @@ fn temp_dir(label: &str) -> TestTempDir {
 }
 
 #[test]
+fn hdr_brightness_limits_apply_before_writes_in_standalone_and_chain() {
+    assert_engine_bundle_ready();
+    for chain in [false, true] {
+        let work = temp_dir("brightness-limits");
+        let input = work.join("subtitle.ass");
+        fs::write(&input, SAMPLE_ASS).unwrap();
+        for (curve, nits, allowed) in [
+            ("hlg", "1001", false),
+            ("hlg", "1000", true),
+            ("pq", "10000", true),
+        ] {
+            let mut args = vec!["--lang", "en", "--overwrite"];
+            if chain {
+                args.extend(["chain", "shift", "--offset", "+1s", "+"]);
+            }
+            args.extend([
+                "hdr",
+                "--eotf",
+                curve,
+                "--nits",
+                nits,
+                input.to_str().unwrap(),
+            ]);
+            let output = run_cli(&args);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.success(), allowed, "{args:?} {stderr}");
+            if !allowed {
+                assert_eq!(output.status.code(), Some(2));
+                assert!(
+                    stderr.contains("HLG") && stderr.contains("1000"),
+                    "{stderr}"
+                );
+                assert_eq!(fs::read_dir(&work).unwrap().count(), 1);
+                assert_eq!(fs::read_to_string(&input).unwrap(), SAMPLE_ASS);
+            } else {
+                assert_eq!(fs::read_dir(&work).unwrap().count(), 2);
+            }
+        }
+    }
+}
+
+#[test]
 fn hdr_converts_ass_and_srt_for_pq_and_hlg_and_respects_overwrite() {
     assert_engine_bundle_ready();
     let work = temp_dir("pq-hlg-conversion");

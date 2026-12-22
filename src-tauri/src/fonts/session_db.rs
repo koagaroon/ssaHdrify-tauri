@@ -95,9 +95,10 @@ pub(super) fn init_user_font_schema(conn: &Connection) -> Result<(), String> {
             face_id INTEGER PRIMARY KEY,
             path TEXT NOT NULL,
             face_index INTEGER NOT NULL,
-            bold INTEGER NOT NULL,
+            weight INTEGER NOT NULL,
             italic INTEGER NOT NULL,
             size_bytes INTEGER NOT NULL,
+            modified_ns INTEGER NOT NULL,
             UNIQUE(path, face_index)
         );
         CREATE TABLE IF NOT EXISTS font_source_faces (
@@ -109,15 +110,15 @@ pub(super) fn init_user_font_schema(conn: &Connection) -> Result<(), String> {
         );
         CREATE TABLE IF NOT EXISTS font_family_keys (
             family_name_key TEXT NOT NULL,
-            bold INTEGER NOT NULL,
+            weight INTEGER NOT NULL,
             italic INTEGER NOT NULL,
             key_kind INTEGER NOT NULL CHECK(key_kind IN (0, 1)),
             face_id INTEGER NOT NULL,
-            UNIQUE(face_id, family_name_key, key_kind, bold, italic),
+            UNIQUE(face_id, family_name_key, key_kind, weight, italic),
             FOREIGN KEY(face_id) REFERENCES font_faces(face_id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS idx_font_family_lookup
-            ON font_family_keys(family_name_key, key_kind, bold, italic, face_id);
+            ON font_family_keys(family_name_key, key_kind, weight, italic, face_id);
         CREATE INDEX IF NOT EXISTS idx_font_family_face
             ON font_family_keys(face_id);
         CREATE INDEX IF NOT EXISTS idx_font_source_faces_face
@@ -258,13 +259,13 @@ pub fn clear_user_font_db_path() {
 // the persistent cache's sibling `family_lookup_key` in
 // font_cache.rs). Only the NFC + lowercase normalization is shared
 // via `family_lookup_key`;
-// THIS helper additionally appends bold / italic markers via the
+// THIS helper additionally appends weight / italic markers via the
 // U+001F field separator and is a session-DB key only. Promoting it
 // to `pub(crate)` would invite cross-module callers to skip the
-// bold/italic composition — those callers should use the underlying
+// weight/italic composition — those callers should use the underlying
 // `family_lookup_key` directly. Kept private as the explicit signal.
 #[cfg(test)]
-pub(super) fn user_font_key(family: &str, bold: bool, italic: bool) -> String {
+pub(super) fn user_font_key(family: &str, weight: u16, italic: bool) -> String {
     // NFC-normalize before lowercase so HFS+ NFD-form filenames and NFC-form
     // font internal names key identically; otherwise precomposed `é` (U+00E9)
     // and decomposed `e + ´` (U+0065 U+0301) produce different keys for the
@@ -277,7 +278,7 @@ pub(super) fn user_font_key(family: &str, bold: bool, italic: bool) -> String {
     format!(
         "{}\u{001F}{}\u{001F}{}",
         normalized,
-        if bold { "1" } else { "0" },
+        weight,
         if italic { "1" } else { "0" }
     )
 }
@@ -291,9 +292,9 @@ pub(super) const USER_FONT_LOOKUP_SQL: &str = "
         JOIN font_source_faces sf ON sf.face_id = f.face_id
         JOIN font_sources s ON s.source_id = sf.source_id
         WHERE k.family_name_key = ?1
-          AND ((k.key_kind = ?2 AND k.bold = ?3 AND k.italic = ?4)
-               OR (k.key_kind = ?5 AND k.bold = 0 AND k.italic = 0))
-        ORDER BY k.key_kind, s.source_kind DESC, s.source_order DESC,
+          AND ((k.key_kind = ?2 AND k.weight BETWEEN 1 AND 1000 AND (k.weight >= 600) = (?3 >= 600) AND k.italic = ?4)
+               OR (k.key_kind = ?5 AND k.weight = 0 AND k.italic = 0))
+        ORDER BY k.key_kind, abs(k.weight - ?3), s.source_kind DESC, s.source_order DESC,
                  f.path, f.face_index
         LIMIT 1
         ";
@@ -377,8 +378,8 @@ pub(super) fn import_user_font_batch_tx(
         .prepare(
             "
             INSERT OR IGNORE INTO font_faces(
-                path, face_index, bold, italic, size_bytes
-            ) VALUES (?1, ?2, ?3, ?4, ?5)
+                path, face_index, weight, italic, size_bytes, modified_ns
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
             ",
         )
         .map_err(|e| db_error("face insert prepare failed", e))?;
@@ -399,7 +400,7 @@ pub(super) fn import_user_font_batch_tx(
     let mut update_face = tx
         .prepare(
             "UPDATE font_faces
-             SET bold = ?2, italic = ?3, size_bytes = ?4
+             SET weight = ?2, italic = ?3, size_bytes = ?4, modified_ns = ?5
              WHERE face_id = ?1",
         )
         .map_err(|e| db_error("face refresh prepare failed", e))?;
@@ -410,7 +411,7 @@ pub(super) fn import_user_font_batch_tx(
         .prepare(
             "
             INSERT OR IGNORE INTO font_family_keys(
-                family_name_key, bold, italic, key_kind, face_id
+                family_name_key, weight, italic, key_kind, face_id
             ) VALUES (?1, ?2, ?3, ?4, ?5)
             ",
         )
@@ -422,9 +423,10 @@ pub(super) fn import_user_font_batch_tx(
             .execute(params![
                 &entry.path,
                 entry.index,
-                if entry.bold { 1 } else { 0 },
+                entry.weight,
                 if entry.italic { 1 } else { 0 },
-                size_bytes
+                size_bytes,
+                entry.modified_ns
             ])
             .map_err(|e| db_error("face insert failed", e))?;
         let face_id = if changed > 0 {
@@ -452,9 +454,10 @@ pub(super) fn import_user_font_batch_tx(
             update_face
                 .execute(params![
                     face_id,
-                    i32::from(entry.bold),
+                    entry.weight,
                     i32::from(entry.italic),
-                    size_bytes
+                    size_bytes,
+                    entry.modified_ns
                 ])
                 .map_err(|e| db_error("face refresh failed", e))?;
             delete_keys
@@ -467,7 +470,7 @@ pub(super) fn import_user_font_batch_tx(
             insert_key
                 .execute(params![
                     crate::font_cache::family_lookup_key(family),
-                    i32::from(entry.bold),
+                    entry.weight,
                     i32::from(entry.italic),
                     USER_FONT_KEY_KIND_FAMILY,
                     face_id,
@@ -550,26 +553,34 @@ pub(super) fn delete_orphan_user_font_faces_tx(tx: &Transaction<'_>) -> Result<(
 // `Lazy<Mutex<Connection>>` shared cache. Note that `journal_mode = WAL`
 // no longer runs per-connection (hoisted to init), which already
 // removed the bulk of the per-call cost.
-pub(super) fn is_user_font_face_registered(
-    canonical_path: &str,
-    face_index: u32,
-) -> Result<bool, String> {
+pub(super) fn registered_font_stamp(path: &str, index: u32) -> Result<Option<FontStamp>, String> {
     let conn = open_user_font_db()?;
-    let mut stmt = conn
-        .prepare_cached("SELECT 1 FROM font_faces WHERE path = ?1 AND face_index = ?2 LIMIT 1")
-        .map_err(|e| db_error("path lookup prepare failed", e))?;
-    stmt.query_row(params![canonical_path, face_index as i64], |_| Ok(()))
-        .optional()
-        .map(|v| v.is_some())
-        .map_err(|e| db_error("path lookup failed", e))
+    conn.query_row(
+        "SELECT size_bytes, modified_ns FROM font_faces WHERE path = ?1 AND face_index = ?2",
+        params![path, index],
+        |row| {
+            Ok(FontStamp {
+                size: u64::from(row.get::<_, u32>(0)?),
+                modified_ns: row.get(1)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(|e| db_error("path lookup failed", e))
+}
+
+#[cfg(test)]
+pub(super) fn is_user_font_face_registered(path: &str, index: u32) -> Result<bool, String> {
+    Ok(registered_font_stamp(path, index)?.is_some())
 }
 
 pub fn resolve_user_font(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<Option<FontLookupResult>, String> {
     crate::util::validate_font_family(&family)?;
+    super::validate_weight(weight)?;
 
     let family_name_key = crate::font_cache::family_lookup_key(&family);
     let conn = open_user_font_db()?;
@@ -580,7 +591,7 @@ pub fn resolve_user_font(
         params![
             family_name_key,
             USER_FONT_KEY_KIND_FAMILY,
-            i32::from(bold),
+            weight,
             i32::from(italic),
             USER_FONT_KEY_KIND_FACE_ALIAS
         ],
@@ -690,7 +701,7 @@ pub fn clear_font_sources() -> Result<(), String> {
     // their next use, undercutting the user's "fresh slate" signal.
     // ALLOWED_FONT_PATHS (system fonts) intentionally NOT cleared —
     // system fonts don't depend on user-source state and re-clearing
-    // them would force expensive re-discovery via font-kit on the
+    // them would force expensive re-discovery via DirectWrite on the
     // next embed.
     clear_cache_provenance();
     Ok(())

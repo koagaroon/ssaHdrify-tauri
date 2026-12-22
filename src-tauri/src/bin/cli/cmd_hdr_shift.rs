@@ -19,6 +19,7 @@ pub(super) fn run_hdr(
     args: HdrArgs,
     diagnose: Option<DiagnoseMode>,
 ) -> Result<ExitCode, String> {
+    args.validate_brightness()?;
     let mut engine = engine::CliEngine::new()?;
     let output_dir = globals
         .output_dir
@@ -121,10 +122,13 @@ pub(super) fn process_hdr_file(
         return planned_report(&input_path, Some(output), None);
     }
 
-    let read_result = match app_lib::encoding::read_text_detect_encoding_inner(&input, |_| true) {
+    let read_result = match read_subtitle(globals, &input) {
         Ok(result) => result,
         Err(error) => return failed_report(&input_path, Some(output), None, error),
     };
+    if read_result.lossy {
+        return refused_lossy_input(globals, &input_path, Some(output), &read_result);
+    }
     let mut warnings = format_decode_warnings(globals, &read_result);
 
     let request = engine::HdrConversionRequest {
@@ -369,10 +373,13 @@ pub(super) fn process_shift_file_cheap_first(
         return planned_report(&input_path, Some(output), None);
     }
 
-    let read_result = match app_lib::encoding::read_text_detect_encoding_inner(&input, |_| true) {
+    let read_result = match read_subtitle(globals, &input) {
         Ok(result) => result,
         Err(error) => return failed_report(&input_path, Some(output), None, error),
     };
+    if read_result.lossy {
+        return refused_lossy_input(globals, &input_path, Some(output), &read_result);
+    }
     let mut warnings = format_decode_warnings(globals, &read_result);
 
     let request = build_shift_request(
@@ -465,10 +472,13 @@ pub(super) fn process_shift_file_heavy_first(
     };
     let input = display_path(&input_path);
 
-    let read_result = match app_lib::encoding::read_text_detect_encoding_inner(&input, |_| true) {
+    let read_result = match read_subtitle(globals, &input) {
         Ok(result) => result,
         Err(error) => return failed_report(&input_path, None, None, error),
     };
+    if read_result.lossy {
+        return refused_lossy_input(globals, &input_path, None, &read_result);
+    }
     let mut warnings = format_decode_warnings(globals, &read_result);
 
     let request = build_shift_request(

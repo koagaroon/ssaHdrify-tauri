@@ -3,6 +3,7 @@ import {
   clearFontSources,
   fileNameFromPath,
   textDecodingWarnings,
+  textDecodingInfo,
   pickAssFiles,
   pickOutputDirectory,
   readTextDetectEncoding,
@@ -10,7 +11,7 @@ import {
   writeText,
   type FontCacheStatus,
 } from "../../lib/tauri-api";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirmFileChange } from "../../lib/confirm-file-change";
 import {
   aggregateFonts,
   FontAnalysisBudget,
@@ -48,7 +49,7 @@ export type FontEmbedOutputMode = "beside_input" | "chosen_dir";
  *  array indices here was the prior bug: indices shifted on reorder and the
  *  user embedded fonts they hadn't checked. */
 export function fontSelectionKey(info: FontInfo): string {
-  return userFontKey(info.key.family, info.key.bold, info.key.italic);
+  return userFontKey(info.key.family, info.key.weight, info.key.italic);
 }
 
 /** Stable keys of fonts that resolved to a file — used to pre-check them in the UI. */
@@ -93,6 +94,7 @@ export interface FontEmbedProps {
 
 export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEmbedProps) {
   const { t } = useI18n();
+  const [inputEncoding, setInputEncoding] = useState("auto");
   const fontStyleLabels = useMemo(
     () => ({ bold: t("font_style_bold"), italic: t("font_style_italic") }),
     [t]
@@ -233,7 +235,7 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
   // Strict cross-tab dedup contract: any conflict rejects the WHOLE
   // selection — see buildConflictMessage / FileContext for rationale.
   const ingestPaths = useCallback(
-    async (paths: string[], gen: number) => {
+    async (paths: string[], gen: number, encoding = inputEncoding) => {
       // A font-source scan/mutation changes the resolver underneath this
       // batch. Keep the two workflows mutually exclusive so one selection is
       // always analyzed against a single source-index generation.
@@ -260,7 +262,8 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
       // stale per-file analyses. Rejected conflict/count checks above keep
       // the previous selection by design; only an accepted ingest resets it.
       perFileAnalysisRef.current = new Map();
-      setFontsFiles(null);
+      // Keep the existing inputs protected while re-reading their text.
+      if (encoding === inputEncoding) setFontsFiles(null);
       setFonts([]);
       setFontUsages([]);
       setSelected(new Set());
@@ -288,14 +291,14 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
           let content: string;
           let decoding: FileAnalysis["decoding"];
           try {
-            const read = await readTextDetectEncoding(path);
+            const read = await readTextDetectEncoding(path, encoding);
             if (gen !== pickGenRef.current) return;
+            if (read.lossy)
+              throw new Error(
+                t("msg_encoding_refused", safeDisplayFileName(path), read.encodingId)
+              );
             content = read.text;
-            decoding = {
-              encodingId: read.encodingId,
-              inferredWithoutBom: read.inferredWithoutBom,
-              lossy: read.lossy,
-            };
+            decoding = textDecodingInfo(read);
             for (const warning of textDecodingWarnings(decoding, safeDisplayFileName(path), t)) {
               addLog(warning, "warn");
             }
@@ -338,8 +341,8 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
         }
 
         if (cache.size === 0) {
-          // No file made it through. The accepted-ingest reset above already
-          // cleared both the visible strip and the authoritative cache.
+          // During an encoding change retain the paths for another attempt.
+          // The cleared cache and selection keep stale embeds disabled.
           return;
         }
 
@@ -375,8 +378,16 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
         }
       }
     },
-    [isFileInUse, setFontsFiles, addLog, t]
+    [isFileInUse, setFontsFiles, inputEncoding, addLog, t]
   );
+
+  const handleInputEncodingChange = async (encoding: string) => {
+    if (!canStartSourceMutation() || encoding === inputEncoding) return;
+    const gen = ++pickGenRef.current;
+    setLastActionResult(null);
+    setInputEncoding(encoding);
+    if (filePaths.length) await ingestPaths(filePaths, gen, encoding);
+  };
 
   const handlePickFiles = useCallback(async () => {
     if (
@@ -735,12 +746,9 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
         if (existingCount > 0) {
           const skippedSuffix =
             skippedCount > 0 ? `\n\n${t("msg_fonts_skipped_count", skippedCount)}` : "";
-          const confirmed = await ask(
+          const confirmed = await confirmFileChange(
             t("msg_overwrite_confirm", existingCount, targets.length) + skippedSuffix,
-            {
-              title: t("dialog_overwrite_title"),
-              kind: "warning",
-            }
+            { action: "overwrite", t, signal: abortRef.current?.signal }
           );
           if (!confirmed || abortRef.current?.signal.aborted) {
             addLog(t("msg_fonts_cancelled"), "info");
@@ -1071,6 +1079,8 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
 
   return {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     filePaths,
     fileNames,
     primaryFileName,

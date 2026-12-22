@@ -38,7 +38,6 @@
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
-    "ass-compiler": "0.1.16",
     "colorjs.io": "0.7.1",
     "entities": "9.0.0",
     "react": "^19.3.0",
@@ -52,7 +51,8 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "ass-compiler": "0.1.16",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",

@@ -8,7 +8,7 @@ import {
   readTimingMapFile,
   writeText,
 } from "../../lib/tauri-api";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirmFileChange } from "../../lib/confirm-file-change";
 import {
   previewShiftSubtitles,
   previewTimingMapSubtitles,
@@ -98,6 +98,7 @@ function emptyTimingPreviewState(error: string | null = null): TimingPreviewStat
 
 export function useTimingShiftController() {
   const { t } = useI18n();
+  const [inputEncoding, setInputEncoding] = useState("auto");
   const { timingFiles, setTimingFiles, clearFile, isFileInUse, findLoadedInputConflictKeys } =
     useFileContext();
 
@@ -124,7 +125,9 @@ export function useTimingShiftController() {
   const [direction, setDirection] = useState<Direction>("slower");
   const [useThreshold, setUseThreshold] = useState(false);
   const [thresholdText, setThresholdText] = useState("00:05:00.000");
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [readingEncoding, setReadingEncoding] = useState(false);
+  const busy = saving || readingEncoding;
   const [lastActionResult, setLastActionResult] = useState<
     "success" | "partial" | "error" | "cancelled" | null
   >(null);
@@ -309,7 +312,7 @@ export function useTimingShiftController() {
     if (busy) {
       return {
         kind: "busy",
-        message: t("status_timing_busy"),
+        message: t(readingEncoding ? "encoding_reading" : "status_timing_busy"),
         progress: progress ?? undefined,
       };
     }
@@ -327,11 +330,11 @@ export function useTimingShiftController() {
       };
     }
     return { kind: "pending", message: t("status_timing_pending") };
-  }, [fileCount, busy, lastActionResult, progress, mode, timingMapReady, t]);
+  }, [fileCount, busy, readingEncoding, lastActionResult, progress, mode, timingMapReady, t]);
   useTabStatus("timing", tabStatus);
 
   const ingestPaths = useCallback(
-    async (paths: string[], gen: number) => {
+    async (paths: string[], gen: number, encoding = inputEncoding) => {
       const conflictMsg = buildConflictMessage(paths, "timing", isFileInUse, t);
       if (conflictMsg) {
         setDropError(conflictMsg);
@@ -341,23 +344,44 @@ export function useTimingShiftController() {
 
       let firstContent: string;
       try {
-        firstContent = await readText(paths[0]!);
+        firstContent = await readText(paths[0]!, undefined, encoding);
       } catch (e) {
         if (gen !== pickGenRef.current) return;
+        setDropError(sanitizeError(e));
         addLog(t("error_prefix", sanitizeError(e)), "error");
         return;
       }
       if (gen !== pickGenRef.current) return;
 
       const names = paths.map(fileNameFromPath);
+      setInputEncoding(encoding);
       setTimingFiles({
         filePaths: paths,
         fileNames: names,
         firstFileContent: firstContent,
       });
     },
-    [isFileInUse, setTimingFiles, addLog, t]
+    [isFileInUse, setTimingFiles, inputEncoding, addLog, t]
   );
+
+  const handleInputEncodingChange = async (encoding: string) => {
+    if (busyRef.current || busy) return;
+    const gen = ++pickGenRef.current;
+    if (!filePaths.length) {
+      setInputEncoding(encoding);
+      return;
+    }
+    // Commit the new encoding with its timeline so a failed read cannot
+    // leave a preview and export using different decoders.
+    busyRef.current = true;
+    setReadingEncoding(true);
+    try {
+      await ingestPaths(filePaths, gen, encoding);
+    } finally {
+      busyRef.current = false;
+      setReadingEncoding(false);
+    }
+  };
 
   const handlePickFiles = useCallback(async () => {
     if (busy || busyRef.current) return;
@@ -491,7 +515,7 @@ export function useTimingShiftController() {
     mapPickGenRef.current += 1;
     const controller = new AbortController();
     abortRef.current = controller;
-    setBusy(true);
+    setSaving(true);
     try {
       const paths = filePaths;
       const selectedInputKeys = new Set(paths.map(normalizeOutputKey));
@@ -524,10 +548,10 @@ export function useTimingShiftController() {
         }
         const existingCount = existingOutputs.size;
         if (existingCount > 0) {
-          const confirmed = await ask(t("msg_overwrite_confirm", existingCount, paths.length), {
-            title: t("dialog_overwrite_title"),
-            kind: "warning",
-          });
+          const confirmed = await confirmFileChange(
+            t("msg_overwrite_confirm", existingCount, paths.length),
+            { action: "overwrite", t, signal: controller.signal }
+          );
           if (!confirmed || controller.signal.aborted) {
             addLog(t("msg_timing_cancelled"), "info");
             setLastActionResult("cancelled");
@@ -585,11 +609,17 @@ export function useTimingShiftController() {
             let content: string;
             let fileWarned = false;
             try {
-              content = await readText(filePath, (read) => {
-                const warnings = textDecodingWarnings(read, fileName, t);
-                fileWarned = warnings.length > 0;
-                for (const warning of warnings) addLog(warning, "warn");
-              });
+              content = await readText(
+                filePath,
+                (read) => {
+                  if (read.lossy)
+                    throw new Error(t("msg_encoding_refused", fileName, read.encodingId));
+                  const warnings = textDecodingWarnings(read, fileName, t);
+                  fileWarned = warnings.length > 0;
+                  for (const warning of warnings) addLog(warning, "warn");
+                },
+                inputEncoding
+              );
             } catch (e) {
               failedCount++;
               addLog(t("msg_read_error", fileName, sanitizeError(e)), "error");
@@ -651,13 +681,14 @@ export function useTimingShiftController() {
       }
     } finally {
       abortRef.current = null;
-      setBusy(false);
+      setSaving(false);
       busyRef.current = false;
     }
   }, [
     fileCount,
     filePaths,
     findLoadedInputConflictKeys,
+    inputEncoding,
     mode,
     timingMap,
     timingMapReady,
@@ -690,6 +721,8 @@ export function useTimingShiftController() {
 
   return {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     mode,
     setMode,
     timingMap,
@@ -732,6 +765,7 @@ export function useTimingShiftController() {
     thresholdInvalid,
     thresholdExceedsFile,
     busy,
+    saving,
     saveDisabled,
     saveLabel,
     handlePickFiles,

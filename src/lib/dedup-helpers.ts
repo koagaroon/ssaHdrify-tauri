@@ -88,10 +88,10 @@ export function normalizeOutputKey(path: string): string {
 }
 
 /** Strip BiDi controls, line/paragraph separators, AND zero-width
- *  characters before rendering an untrusted string inside a native
- *  `ask()` dialog body. Without this, a malicious filename containing
+ *  characters before rendering an untrusted string inside a file confirmation.
+ *  Without this, a malicious filename containing
  *  U+202E (RIGHT-TO-LEFT OVERRIDE) can visually reverse the rename
- *  arrow + filename in the OS-native dialog and trick the user into
+ *  arrow + filename in the dialog and trick the user into
  *  confirming an unintended rename (CVE-2021-42574 class). Zero-width
  *  chars (U+200B-U+200D, U+FEFF) are also scrubbed: a filename like
  *  `EP<U+200B>01.ass` renders identically to `EP01.ass` while matching
@@ -99,20 +99,14 @@ export function normalizeOutputKey(path: string): string {
  *  Rust-side `validate_font_family` / `validate_ipc_path` rejection
  *  sets via `unicode-controls.ts`.
  *
- *  The only `ask()` callsite in the codebase that interpolates
- *  untrusted text is the BatchRename in-place-rename
- *  sample row (BatchRename.tsx); every other site renders only counts
- *  / pre-formatted byte sizes / fully-translated literals. If a future
- *  callsite adds a filename, path, or backend error string into an
- *  `ask()` body, sanitize it here. Counts and other non-name strings
- *  are unaffected. */
+ *  In particular, the in-place rename sample includes original
+ *  filenames even when the rest of the message is translated. */
 export function sanitizeForDialog(name: string): string {
   // Strip BiDi / zero-width controls (visual-reversal class) + ASCII
   // C0 + DEL + C1 control range. An earlier version scrubbed only
   // \r\n; the wider range closes adjacent surfaces. A fan-sub
   // filename with an embedded \r\n can fake additional confirm lines
-  // in OS-native
-  // `ask()` dialog bodies, smuggling a fake question past the user
+  // in confirmation dialogs, smuggling a fake question past the user
   // (untrusted-input); the rest of the C0/C1 range carries the same surface —
   // `\t` produces uneven dialog body indentation; \0 can truncate
   // Win32 TaskDialog text at the NUL byte on certain code paths; ESC

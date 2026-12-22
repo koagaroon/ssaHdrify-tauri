@@ -131,10 +131,10 @@ describe("HDR convert — GUI ↔ CLI byte equivalence", () => {
       inputPath: inputSrt,
       content: SRT_FIXTURE,
       eotf: "HLG",
-      brightness: 4000,
+      brightness: 1000,
       outputTemplate: DEFAULT_TEMPLATE,
     });
-    const gui = guiHdrFlow(inputSrt, SRT_FIXTURE, "HLG", 4000, DEFAULT_TEMPLATE);
+    const gui = guiHdrFlow(inputSrt, SRT_FIXTURE, "HLG", 1000, DEFAULT_TEMPLATE);
 
     expect(cli.outputPath).toBe(gui.outputPath);
     expect(cli.content).toBe(gui.content);
@@ -389,6 +389,14 @@ describe("Cheap resolver ↔ heavy converter byte equivalence", () => {
       brightness: 1000,
     });
     expect(cheap).toBe(heavy.outputPath);
+  });
+
+  it("rejects 1001 nits for HLG but keeps PQ at 10000 nits", () => {
+    const request = { inputPath: inputAss, content: ASS_FIXTURE };
+    expect(() => convertHdr({ ...request, eotf: "HLG", brightness: 1001 })).toThrow(/HLG.*1000/);
+    expect(convertHdr({ ...request, eotf: "PQ", brightness: 10000 }).content).toBe(
+      processAssContent(ASS_FIXTURE, 10000, "PQ")
+    );
   });
 
   it("resolveHdrOutputPath matches convertHdr.outputPath for HLG / custom template / brightness defaults", () => {

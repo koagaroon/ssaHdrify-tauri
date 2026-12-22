@@ -41,9 +41,10 @@ pub async fn expand_dropped_paths(
 pub async fn read_text_detect_encoding(
     app: tauri::AppHandle,
     path: String,
+    input_encoding: Option<String>,
 ) -> Result<ReadTextResult, String> {
     run_blocking_command("read_text_detect_encoding", move || {
-        crate::encoding::read_text_detect_encoding(app, path)
+        crate::encoding::read_text_detect_encoding(app, path, input_encoding)
     })
     .await
 }
@@ -59,11 +60,11 @@ pub async fn read_timing_map_file(app: tauri::AppHandle, path: String) -> Result
 #[tauri::command]
 pub async fn find_system_font(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<FontLookupResult, String> {
     run_blocking_command("find_system_font", move || {
-        crate::fonts::find_system_font(family, bold, italic)
+        crate::fonts::find_system_font(family, weight, italic)
     })
     .await
 }
@@ -143,11 +144,11 @@ pub async fn scan_font_files(
 #[tauri::command]
 pub async fn resolve_user_font(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<Option<FontLookupResult>, String> {
     run_blocking_command("resolve_user_font", move || {
-        crate::fonts::resolve_user_font(family, bold, italic)
+        crate::fonts::resolve_user_font(family, weight, italic)
     })
     .await
 }
@@ -204,11 +205,11 @@ pub async fn clear_font_cache() -> Result<(), String> {
 #[tauri::command]
 pub async fn lookup_font_family(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<Option<FontLookupResult>, String> {
     run_blocking_command("lookup_font_family", move || {
-        crate::font_cache_commands::lookup_font_family(family, bold, italic)
+        crate::font_cache_commands::lookup_font_family(family, weight, italic)
     })
     .await
 }
@@ -253,6 +254,7 @@ pub async fn safe_write_style_edit_output(
     expected_revision: String,
     output_path: String,
     content: String,
+    encoding_options: Option<crate::safe_io::StyleEncodingOptions>,
 ) -> Result<(), String> {
     run_blocking_command("safe_write_style_edit_output", move || {
         crate::safe_io::safe_write_style_edit_output(
@@ -261,6 +263,7 @@ pub async fn safe_write_style_edit_output(
             expected_revision,
             output_path,
             content,
+            encoding_options,
         )
     })
     .await

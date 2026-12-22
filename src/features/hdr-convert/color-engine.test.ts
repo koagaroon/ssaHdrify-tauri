@@ -57,6 +57,12 @@ describe("sRgbToHdr — PQ mode", () => {
 });
 
 describe("sRgbToHdr — HLG mode", () => {
+  it("accepts the reference peak and rejects brighter targets before clipping", () => {
+    expect(sRgbToHdr(255, 255, 255, 1000, "HLG")).toEqual([255, 255, 255]);
+    expect(() => sRgbToHdr(255, 255, 255, 1001, "HLG")).toThrow(/HLG.*1000/);
+    expect(() => sRgbToHdr(0, 0, 0, 4000, "HLG")).toThrow(/HLG.*1000/);
+  });
+
   it("matches the colour-science HLG reference (eotf_inverse_BT2100_HLG, γ=1.2)", () => {
     // The HLG OOTF⁻¹ + ARIB STD-B67 OETF are hand-written here (Color.js's
     // rec2100hlg omits the OOTF). Reference values come from Python

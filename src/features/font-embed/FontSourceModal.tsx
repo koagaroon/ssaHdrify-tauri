@@ -139,7 +139,7 @@ function computeCoverage(
   let covered = 0;
   const missing: string[] = [];
   for (const u of usages) {
-    const k = userFontKey(u.key.family, u.key.bold, u.key.italic);
+    const k = userFontKey(u.key.family, u.key.weight, u.key.italic);
     if (localCoveredKeys.has(k)) {
       covered += 1;
     } else {
@@ -730,7 +730,7 @@ export default function FontSourceModal(props: Props) {
                 // name carrying RLO / LRO / PDF could visually reverse
                 // adjacent characters in the source list, making
                 // `evil.ttf` look benign. `sanitizeForDialog` is the
-                // shared strip used in BatchRename's ask() dialogs.
+                // shared strip used in Batch Rename confirmations.
                 const safeLabel = sanitizeForDialog(src.label);
                 const label =
                   src.kind === "dir"

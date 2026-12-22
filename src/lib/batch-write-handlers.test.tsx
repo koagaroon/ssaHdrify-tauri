@@ -8,6 +8,7 @@ import HdrConvert from "../features/hdr-convert/HdrConvert";
 import FontEmbed from "../features/font-embed/FontEmbed";
 import FontSourceModal from "../features/font-embed/FontSourceModal";
 import BatchRename from "../features/batch-rename/BatchRename";
+import { SubtitleEncodingControls } from "./SubtitleEncodingControls";
 import StyleEdit from "../features/style-edit/StyleEdit";
 import type { Status, StatusTab } from "./StatusContext";
 import {
@@ -33,6 +34,8 @@ const state = vi.hoisted(() => ({
   conflictCalls: [] as { inputPaths: string[]; outputPaths: string[] }[],
   readProbe: undefined as undefined | ((path: string) => Promise<void>),
   readMetadata: {} as Partial<ReadTextResult>,
+  lastReadEncoding: undefined as unknown,
+  lastWriteOptions: undefined as unknown,
   sourceProbe: undefined as undefined | (() => Promise<void>),
   subsetProbe: undefined as undefined | (() => Promise<void>),
   sourceEnabled: false,
@@ -104,6 +107,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       return state.probe ? state.probe(path) : state.files.has(path);
     }
     if (command === "read_text_detect_encoding") {
+      state.lastReadEncoding = args.inputEncoding;
       await state.readProbe?.(path);
       state.onRead?.(path);
       const text = state.files.get(path);
@@ -113,6 +117,7 @@ vi.mock("@tauri-apps/api/core", () => ({
         encoding: "UTF-8",
         encodingId: "utf-8",
         inferredWithoutBom: false,
+        ambiguousGuess: false,
         lossy: false,
         sourceByteLength: Buffer.byteLength(text, "utf8"),
         sourceRevision: `rev:${path}`,
@@ -120,6 +125,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       };
     }
     if (command === "safe_write_style_edit_output") {
+      state.lastWriteOptions = args.encodingOptions;
       const destination = String(args.outputPath);
       const source = String(args.sourcePath);
       state.onWrite?.(destination);
@@ -178,6 +184,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   ask: (...args: unknown[]) => state.ask(...args),
   open: (...args: unknown[]) => state.open(...args),
+}));
+vi.mock("./confirm-file-change", () => ({
+  confirmFileChange: (...args: unknown[]) => state.ask(...args),
 }));
 vi.mock("../i18n/useI18n", () => ({
   useI18n: () => ({
@@ -271,6 +280,11 @@ function elements(node: ReactNode): ReactElement<Props>[] {
   if (!isValidElement<Props>(node)) return [];
   return [node, ...elements(node.props.children)];
 }
+function encodingControls(nodes: ReactElement<Props>[]) {
+  return nodes.find((entry) => entry.type === SubtitleEncodingControls)!
+    .props as unknown as ComponentProps<typeof SubtitleEncodingControls>;
+}
+
 const subtitle = "1\n00:00:01,000 --> 00:00:02,000\nhello\n";
 const inputPath = (name: string) => resolve("handler-fixtures", name).replaceAll("\\", "/");
 
@@ -286,6 +300,8 @@ beforeEach(() => {
   state.onRead = undefined;
   state.readProbe = undefined;
   state.readMetadata = {};
+  state.lastReadEncoding = undefined;
+  state.lastWriteOptions = undefined;
   state.sourceProbe = undefined;
   state.subsetProbe = undefined;
   state.sourceEnabled = false;
@@ -460,22 +476,47 @@ describe.each(["Font Embed", "Batch Copy", "Batch Rename"] as const)(
         render().find((entry) => entry.type === FontSourceModal)!
           .props as unknown as ComponentProps<typeof FontSourceModal>;
 
-      it("retains both decoding warnings through reanalysis and reports one affected file", async () => {
-        state.readMetadata = { lossy: true, inferredWithoutBom: true, encodingId: "utf-16le" };
+      it("invalidates the previous font selection when a changed encoding would lose text", async () => {
         await prepare();
-        sourceModal().onRemoveSource("fixture");
-        await vi.waitFor(() => expect(labeled(button).disabled).toBe(false));
-        state.log.mockClear();
+        state.readMetadata = { lossy: true };
+        await encodingControls(render()).onChange("GBK");
+        expect(state.lastReadEncoding).toBe("GBK");
+        expect(
+          render().some(
+            (entry) =>
+              entry.type === "button" && entry.props.children === button && !entry.props.disabled
+          )
+        ).toBe(false);
+        expect(state.fontsFiles?.filePaths).toEqual([source()]);
+        expect(state.attempts).toEqual([]);
+        state.readMetadata = {};
+        await encodingControls(render()).onChange("UTF-8");
+        expect(labeled(button).disabled).toBe(false);
         await labeled(button).onClick!();
-        expect(state.log).toHaveBeenCalledWith("msg_inferred_utf16", "warn");
-        expect(state.log).toHaveBeenCalledWith("msg_lossy_decoding", "warn");
-        expect(state.translations).toContainEqual({
-          key: "msg_fonts_complete_partial",
-          args: [1, 1, 1],
-        });
-        expect(state.log).not.toHaveBeenCalledWith("msg_fonts_complete", "success");
         expect(state.attempts).toHaveLength(1);
       });
+
+      it.each(["ambiguousGuess", "inferredWithoutBom"] as const)(
+        "keeps %s through source reanalysis",
+        async (reason) => {
+          state.readMetadata = { [reason]: true };
+          await prepare();
+          sourceModal().onRemoveSource("fixture");
+          await vi.waitFor(() => expect(labeled(button).disabled).toBe(false));
+          state.log.mockClear();
+          await labeled(button).onClick!();
+          expect(state.log).toHaveBeenCalledWith(
+            reason === "ambiguousGuess" ? "msg_encoding_guess" : "msg_inferred_utf16",
+            "warn"
+          );
+          expect(state.translations).toContainEqual({
+            key: "msg_fonts_complete_partial",
+            args: [1, 1, 1],
+          });
+          expect(state.log).not.toHaveBeenCalledWith("msg_fonts_complete", "success");
+          expect(state.attempts).toHaveLength(1);
+        }
+      );
 
       it("blocks embedding immediately during removal, then embeds using the refreshed source index", async () => {
         state.sourceEnabled = true;
@@ -579,6 +620,9 @@ describe.each(["Font Embed", "Batch Copy", "Batch Rename"] as const)(
       };
       await labeled(button).onClick!();
       expect(state.ask).toHaveBeenCalledTimes(isRename ? 2 : 1);
+      expect(state.ask.mock.calls.map(([, options]) => options.action)).toEqual(
+        isRename ? ["rename", "overwrite"] : ["overwrite"]
+      );
       expect(state.attempts).toEqual([
         { path: output(), overwrite: true },
         { path: output(2), overwrite: false },
@@ -778,14 +822,54 @@ describe.each([
   }
   const output = (stem = "episode") => inputPath(stem + suffix);
 
-  it("reports combined decoding warnings once per written file in the summary", async () => {
-    state.readMetadata = { lossy: true, inferredWithoutBom: true, encodingId: "utf-16le" };
+  it("refuses to overwrite a destination when input decoding loses text", async () => {
+    state.files.set(output(), "previous output");
+    state.readMetadata = { lossy: true };
     await labeled(button).onClick!();
-    expect(state.log).toHaveBeenCalledWith("msg_inferred_utf16", "warn");
-    expect(state.log).toHaveBeenCalledWith("msg_lossy_decoding", "warn");
-    expect(state.translations).toContainEqual({ key: "msg_complete_warnings", args: [1, 1, 1] });
+    expect(state.attempts).toEqual([]);
+    expect(state.files.get(output())).toBe("previous output");
+    expect(state.translations.some((item) => item.key === "msg_encoding_refused")).toBe(true);
+  });
+
+  if (component === TimingShift) {
+    it("keeps the old timing preview and decoder together if a new choice fails", async () => {
+      state.hdrFiles = null;
+      state.readProbe = async () => {
+        throw new Error("Conflicting byte-order mark");
+      };
+      await encodingControls(render()).onChange("GBK");
+      expect(encodingControls(render()).value).toBe("auto");
+      expect(state.setTimingFiles).not.toHaveBeenCalled();
+      expect(state.log).toHaveBeenCalledWith("error_prefix", "error");
+      expect(state.attempts).toEqual([]);
+    });
+  }
+
+  it("uses the selected encoding for export", async () => {
+    // A real file belongs to only one tab. The shared fixture defaults to both.
+    if (component === TimingShift) state.hdrFiles = null;
+    else state.timingFiles = null;
+    await encodingControls(render()).onChange("GBK");
+    expect(encodingControls(render()).value).toBe("GBK");
+    state.lastReadEncoding = undefined;
+    await labeled(button).onClick!();
+    expect(state.lastReadEncoding).toBe("GBK");
     expect(state.attempts).toHaveLength(1);
   });
+
+  it.each(["ambiguousGuess", "inferredWithoutBom"] as const)(
+    "reports %s once per written file",
+    async (reason) => {
+      state.readMetadata = { [reason]: true };
+      await labeled(button).onClick!();
+      expect(state.log).toHaveBeenCalledWith(
+        reason === "ambiguousGuess" ? "msg_encoding_guess" : "msg_inferred_utf16",
+        "warn"
+      );
+      expect(state.translations).toContainEqual({ key: "msg_complete_warnings", args: [1, 1, 1] });
+      expect(state.attempts).toHaveLength(1);
+    }
+  );
 
   it("writes a new output exclusively and preserves its input", async () => {
     await labeled(button).onClick!();
@@ -799,6 +883,10 @@ describe.each([
     state.files.set(output(), "previous output");
     await labeled(button).onClick!();
     expect(state.ask).toHaveBeenCalledOnce();
+    expect(state.ask).toHaveBeenCalledWith(
+      "msg_overwrite_confirm",
+      expect.objectContaining({ action: "overwrite", signal: expect.any(AbortSignal) })
+    );
     expect(state.attempts).toEqual([{ path: output(), overwrite: true }]);
     expect(state.files.get(output())).not.toBe("previous output");
   });
@@ -1008,6 +1096,32 @@ describe("partial batch failure status and style controls", () => {
     }
   );
 
+  it("blocks an over-peak HLG conversion and keeps the original PQ choice on switching back", async () => {
+    function control(id: string) {
+      state.cursor = 0;
+      return elements(HdrConvert()).find(
+        (entry) => entry.props.id === id || entry.props.children === id
+      )!.props;
+    }
+    control("hdr-brightness-input").onChange!("4000");
+    expect(control("btn_convert").disabled).toBe(false);
+    control("hdr-eotf-select").onChange!({ target: { value: "HLG" } });
+    expect(control("hdr-brightness-input").value).toBe("4000");
+    expect(control("hdr-brightness-hint").children).toBe("msg_invalid_brightness");
+    expect(control("btn_convert").disabled).toBe(true);
+    await control("btn_convert").onClick!();
+    expect(state.attempts).toEqual([]);
+    control("hdr-eotf-select").onChange!({ target: { value: "PQ" } });
+    expect(control("hdr-brightness-input").value).toBe("4000");
+    expect(control("btn_convert").disabled).toBe(false);
+    control("hdr-eotf-select").onChange!({ target: { value: "HLG" } });
+    control("hdr-brightness-input").onChange!("1001");
+    expect(control("btn_convert").disabled).toBe(true);
+    control("hdr-brightness-input").onChange!("1000");
+    await control("btn_convert").onClick!();
+    expect(state.attempts).toHaveLength(1);
+  });
+
   it("keeps the HDR custom font input mounted when typing a preset prefix like Arial", () => {
     function renderHdr() {
       state.cursor = 0;
@@ -1078,6 +1192,44 @@ describe("Style Edit write preparation", () => {
     for (const effect of state.effects) effect();
     expect(labeled("btn_write_style_edits").disabled).toBe(false);
   }
+
+  it("blocks a stale write callback while rebuilding the style preview", async () => {
+    await prepareStyle();
+    const staleWrite = labeled("btn_write_style_edits").onClick!;
+    let finish!: () => void;
+    state.readProbe = () =>
+      new Promise<void>((resolveRead) => {
+        finish = resolveRead;
+      });
+    const pending = encodingControls(renderStyle()).onChange("GBK");
+    await staleWrite();
+    expect(state.attempts).toEqual([]);
+    finish();
+    await pending;
+    expect(encodingControls(renderStyle()).value).toBe("GBK");
+  });
+
+  it("keeps a failed encoding change from writing the old style preview", async () => {
+    await prepareStyle();
+    state.readMetadata = { lossy: true };
+    await encodingControls(renderStyle()).onChange("UTF-8");
+    expect(state.lastReadEncoding).toBe("UTF-8");
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    expect(state.styleFiles?.filePaths).toEqual([source()]);
+    expect(state.attempts).toEqual([]);
+  });
+
+  it("re-reads the style preview and forwards input and output choices to the protected writer", async () => {
+    await prepareStyle();
+    await encodingControls(renderStyle()).onChange("GBK");
+    expect(state.lastReadEncoding).toBe("GBK");
+    encodingControls(renderStyle()).onUtf8OutputChange!(true);
+    renderStyle();
+    for (const effect of state.effects) effect();
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.lastWriteOptions).toEqual({ inputEncoding: "GBK", utf8Output: true });
+    expect(state.attempts).toEqual([{ path: output(), overwrite: false }]);
+  });
 
   it("writes a .styled.ass sibling exclusively and preserves the source", async () => {
     await prepareStyle();

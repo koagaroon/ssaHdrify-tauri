@@ -246,6 +246,7 @@
 .style-preview-action:focus-visible,
 .modal-close:focus-visible,
 .modal-opt:focus-visible,
+.file-confirm-buttons button:focus-visible,
 .btn-cancel-pill:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1715,6 +1716,53 @@
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+}
+
+.file-confirm {
+  margin: auto;
+  padding: 0;
+  color: var(--text-primary);
+}
+
+.file-confirm:not([open]) {
+  display: none;
+}
+
+.file-confirm::backdrop {
+  background: color-mix(in srgb, var(--bg-app) 55%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.file-confirm .modal-body {
+  flex: 0 1 auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.file-confirm-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 4px 20px 16px;
+}
+
+.file-confirm-buttons button {
+  min-width: 92px;
+  padding: 7px 12px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.file-confirm-buttons button:last-child {
+  border-color: var(--error);
+}
+
+.file-confirm-buttons button:hover {
+  background: var(--bg-hover);
 }
 
 /* ── About and license notices ─────────────────────────── */

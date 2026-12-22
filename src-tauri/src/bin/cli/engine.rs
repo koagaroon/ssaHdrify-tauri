@@ -181,7 +181,7 @@ pub struct FontEmbedPlanResult {
 #[serde(rename_all = "camelCase")]
 pub struct FontEmbedUsage {
     pub family: String,
-    pub bold: bool,
+    pub weight: u16,
     pub italic: bool,
     pub label: String,
     pub font_name: String,

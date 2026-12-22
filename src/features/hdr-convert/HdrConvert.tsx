@@ -1,10 +1,11 @@
 import { parseAssColor, formatAssColor } from "./ass-processor";
 import { OUTPUT_PRESETS } from "./output-naming";
-import { MIN_BRIGHTNESS, MAX_BRIGHTNESS, type Eotf } from "./color-engine";
+import { MIN_BRIGHTNESS, type Eotf } from "./color-engine";
 import NumberInput from "../../lib/NumberInput";
 import NitViz from "./NitViz";
 import { type HdrFpsMode } from "./hdr-style-ui-state";
 import { LogPanel } from "../../lib/LogPanel";
+import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
 import { DropErrorBanner } from "../../lib/DropErrorBanner";
 import { renderSubtitleFileStrip } from "../../lib/subtitle-file-strip";
 import { COMMON_FONTS, useHdrConvertController } from "./useHdrConvertController";
@@ -28,11 +29,14 @@ function hexToAssColor(htmlHex: string): string {
 export default function HdrConvert() {
   const {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     hdrFiles,
     eotf,
     setEotf,
     brightness,
     brightnessText,
+    maxBrightness,
     brightnessInvalid,
     handleBrightnessChange,
     handleBrightnessFromNits,
@@ -137,6 +141,13 @@ export default function HdrConvert() {
       {/* Selection-rejected banner */}
       <DropErrorBanner message={dropError} onDismiss={() => setDropError(null)} />
 
+      <SubtitleEncodingControls
+        filePaths={hdrFiles?.filePaths ?? []}
+        value={inputEncoding}
+        onChange={handleInputEncodingChange}
+        disabled={processing}
+      />
+
       {/* Drop-zone discoverability hint */}
       {!hdrFiles && !dropError && (
         <p className="text-xs ml-1" style={{ color: "var(--text-muted)" }}>
@@ -189,19 +200,34 @@ export default function HdrConvert() {
             value={brightnessText}
             onChange={handleBrightnessChange}
             min={MIN_BRIGHTNESS}
-            max={MAX_BRIGHTNESS}
+            max={maxBrightness}
+            ariaDescribedBy="hdr-brightness-hint"
             disabled={processing}
             invalid={brightnessInvalid}
             className="w-36"
           />
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            {eotf === "PQ" ? t("brightness_hint_pq") : t("brightness_hint_hlg")}
+          <p
+            id="hdr-brightness-hint"
+            className="text-xs"
+            aria-live="polite"
+            style={{ color: brightnessInvalid ? "var(--text-primary)" : "var(--text-muted)" }}
+          >
+            {brightnessInvalid
+              ? t("msg_invalid_brightness", MIN_BRIGHTNESS, maxBrightness)
+              : eotf === "PQ"
+                ? t("brightness_hint_pq")
+                : t("brightness_hint_hlg")}
           </p>
         </div>
       </div>
 
       {/* ── Brightness visualization (neutral slider + standard presets) ── */}
-      <NitViz value={brightness} onChange={handleBrightnessFromNits} disabled={processing} />
+      <NitViz
+        value={brightnessInvalid ? null : brightness}
+        max={maxBrightness}
+        onChange={handleBrightnessFromNits}
+        disabled={processing}
+      />
 
       {/* Output Template */}
       <div className="space-y-2">

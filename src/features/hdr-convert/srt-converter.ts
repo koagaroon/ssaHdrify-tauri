@@ -227,6 +227,9 @@ export function processSrtUserText(text: string): string {
 }
 
 function processTextCueUserText(text: string, webVtt: boolean): string {
+  // Repeated emphasis stays active until the matching outer close. Class names
+  // qualify WebVTT start tags but never become ASS instructions.
+  const depth = { b: 0, i: 0, u: 0 };
   return processCueMarkup(
     text,
     (plainText) => {
@@ -237,8 +240,16 @@ function processTextCueUserText(text: string, webVtt: boolean): string {
     },
     (tag) => {
       if (/^<br\s*\/?>$/i.test(tag)) return "\\N";
-      const style = /^<(\/?)([biu])>$/i.exec(tag);
-      return style ? `{\\${style[2]!.toLowerCase()}${style[1] ? 0 : 1}}` : "";
+      const style = /^<(\/?)([biu])((?:\.[^\s.<>]+)*)>$/i.exec(tag);
+      if (!style || (style[3] && (!webVtt || style[1]))) return "";
+      const key = style[2]!.toLowerCase() as keyof typeof depth;
+      if (style[1]) {
+        if (depth[key] === 0) return "";
+        depth[key] -= 1;
+        return depth[key] === 0 ? `{\\${key}0}` : "";
+      }
+      depth[key] += 1;
+      return depth[key] === 1 ? `{\\${key}1}` : "";
     }
   );
 }

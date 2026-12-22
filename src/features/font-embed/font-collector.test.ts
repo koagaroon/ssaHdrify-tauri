@@ -28,7 +28,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,${dialogue}
 }
 
 describe("fontKeyLabel", () => {
-  const boldItalic = { family: "Arial", bold: true, italic: true };
+  const boldItalic = { family: "Arial", weight: 700, italic: true };
 
   it("uses English style suffixes by default for non-GUI callers", () => {
     expect(fontKeyLabel(boldItalic)).toBe("Arial Bold Italic");
@@ -103,7 +103,9 @@ describe("font-collector multi-tag last-wins parity", () => {
     // bucket the text under the Default style (bold=0).
     await ensureLoaded();
     const usage = collectFonts(makeASS(String.raw`{\b0\b1}BBBB`));
-    const boldOn = usage.find((u) => u.key.family === "Arial" && u.key.bold && !u.key.italic);
+    const boldOn = usage.find(
+      (u) => u.key.family === "Arial" && u.key.weight === 700 && !u.key.italic
+    );
     expect(boldOn, "Arial Bold FontUsage must exist (last \\b1 wins)").toBeDefined();
     expect(boldOn!.codepoints.has(0x42), "B must land in the bold bucket").toBe(true);
   });
@@ -113,7 +115,9 @@ describe("font-collector multi-tag last-wins parity", () => {
     // bucket under italic=1.
     await ensureLoaded();
     const usage = collectFonts(makeASS(String.raw`{\i1\i0}CCCC`));
-    const italicOff = usage.find((u) => u.key.family === "Arial" && !u.key.italic && !u.key.bold);
+    const italicOff = usage.find(
+      (u) => u.key.family === "Arial" && !u.key.italic && u.key.weight === 400
+    );
     expect(italicOff, "Arial non-italic FontUsage must exist (last \\i0 wins)").toBeDefined();
     expect(italicOff!.codepoints.has(0x43), "C must land in the non-italic bucket").toBe(true);
   });
@@ -137,7 +141,9 @@ describe("font-collector multi-tag last-wins parity", () => {
     // Arial Bold bucket.
     await ensureLoaded();
     const usage = collectFonts(makeASS(String.raw`{\b00700}BBBB`));
-    const boldOn = usage.find((u) => u.key.family === "Arial" && u.key.bold && !u.key.italic);
+    const boldOn = usage.find(
+      (u) => u.key.family === "Arial" && u.key.weight === 700 && !u.key.italic
+    );
     expect(boldOn, "Arial Bold FontUsage must exist (full weight=700 parses bold)").toBeDefined();
     expect(boldOn!.codepoints.has(0x42), "B must land in the Arial Bold bucket").toBe(true);
   });
@@ -151,7 +157,9 @@ describe("font-collector multi-tag last-wins parity", () => {
     // well-formed short inputs correctly.
     await ensureLoaded();
     const usage = collectFonts(makeASS(String.raw`{\b0700}BBBB`));
-    const boldOn = usage.find((u) => u.key.family === "Arial" && u.key.bold && !u.key.italic);
+    const boldOn = usage.find(
+      (u) => u.key.family === "Arial" && u.key.weight === 700 && !u.key.italic
+    );
     expect(boldOn, "Arial Bold FontUsage must exist (weight=700)").toBeDefined();
     expect(boldOn!.codepoints.has(0x42), "B must land in the Arial Bold bucket").toBe(true);
   });
@@ -161,7 +169,9 @@ describe("font-collector multi-tag last-wins parity", () => {
     // gives flag 1 → italic-on per libass.
     await ensureLoaded();
     const usage = collectFonts(makeASS(String.raw`{\i001}CCCC`));
-    const italicOn = usage.find((u) => u.key.family === "Arial" && u.key.italic && !u.key.bold);
+    const italicOn = usage.find(
+      (u) => u.key.family === "Arial" && u.key.italic && u.key.weight === 400
+    );
     expect(italicOn, "Arial Italic FontUsage must exist (full flag=1 parses italic)").toBeDefined();
     expect(italicOn!.codepoints.has(0x43), "C must land in the Arial Italic bucket").toBe(true);
   });
@@ -505,7 +515,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,${String.raw`{\fnTimes New Roman\fn0\b
 `;
     const usage = collectFonts(ass);
     const restored = usage.find(
-      (entry) => entry.key.family === "Arial" && entry.key.bold && entry.key.italic
+      (entry) => entry.key.family === "Arial" && entry.key.weight === 700 && entry.key.italic
     );
     expect(restored).toBeDefined();
     expect(restored!.codepoints.has(0x58)).toBe(true);
@@ -527,7 +537,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,${String.raw`{\rNamed\fnTimes New Roma
 `;
     const usage = collectFonts(ass);
     const restored = usage.find(
-      (entry) => entry.key.family === "Courier New" && entry.key.bold && entry.key.italic
+      (entry) => entry.key.family === "Courier New" && entry.key.weight === 700 && entry.key.italic
     );
     expect(restored, "all resets must use Named rather than Default").toBeDefined();
     expect(restored!.codepoints.has(0x59)).toBe(true);
@@ -549,7 +559,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,${String.raw`{\rNamed\r\fnTimes\fn0\b1
 `;
     const usage = collectFonts(ass);
     const event = usage.find(
-      (entry) => entry.key.family === "Arial" && !entry.key.bold && !entry.key.italic
+      (entry) => entry.key.family === "Arial" && entry.key.weight === 400 && !entry.key.italic
     );
     expect(event?.codepoints.has(0x53)).toBe(true);
   });
@@ -573,12 +583,12 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,${String.raw`{\b1\i1\b\i}R`}
 `;
     const usage = collectFonts(ass);
     const named = usage.find(
-      (entry) => entry.key.family === "Courier New" && entry.key.bold && entry.key.italic
+      (entry) => entry.key.family === "Courier New" && entry.key.weight === 700 && entry.key.italic
     );
     expect(named?.codepoints.has(0x56)).toBe(true);
     expect(named?.codepoints.has(0x57)).toBe(true);
     const regular = usage.find(
-      (entry) => entry.key.family === "Arial" && !entry.key.bold && !entry.key.italic
+      (entry) => entry.key.family === "Arial" && entry.key.weight === 400 && !entry.key.italic
     );
     expect(regular?.codepoints.has(0x52), "bare tags must also restore a regular style").toBe(true);
   });
@@ -598,7 +608,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,${String.raw`{\bbanana\iabc}Z`}
 `;
     const usage = collectFonts(ass);
     const regular = usage.find(
-      (entry) => entry.key.family === "Arial" && !entry.key.bold && !entry.key.italic
+      (entry) => entry.key.family === "Arial" && entry.key.weight === 400 && !entry.key.italic
     );
     expect(regular).toBeDefined();
     expect(regular!.codepoints.has(0x5a)).toBe(true);
@@ -608,7 +618,7 @@ Dialogue: 0,0:00:00.00,0:00:05.00,Default,${String.raw`{\bbanana\iabc}Z`}
     await ensureLoaded();
     const usage = collectFonts(makeASS(String.raw`{\b 1\i 1}W`));
     const styled = usage.find(
-      (entry) => entry.key.family === "Arial" && entry.key.bold && entry.key.italic
+      (entry) => entry.key.family === "Arial" && entry.key.weight === 700 && entry.key.italic
     );
     expect(styled).toBeDefined();
     expect(styled!.codepoints.has(0x57)).toBe(true);
@@ -668,7 +678,9 @@ Format: Layer, Start, End, Style, Text
 Dialogue: 0,0:00:00.00,0:00:05.00,Default,${String.raw`{\rSigns - Top! #1   \b1}Q`}
 `;
     const usage = collectFonts(ass);
-    const signs = usage.find((entry) => entry.key.family === "Courier New" && entry.key.bold);
+    const signs = usage.find(
+      (entry) => entry.key.family === "Courier New" && entry.key.weight === 700
+    );
     expect(signs).toBeDefined();
     expect(signs!.codepoints.has(0x51)).toBe(true);
   });
@@ -772,14 +784,16 @@ describe("font-collector left-to-right override order", () => {
     // of \r's relative position.
     await ensureLoaded();
     const usage = collectFonts(makeASS(String.raw`{\b1\r}X`));
-    const arialBold = usage.find((u) => u.key.family === "Arial" && u.key.bold);
+    const arialBold = usage.find((u) => u.key.family === "Arial" && u.key.weight === 700);
     if (arialBold) {
       expect(
         arialBold.codepoints.has(0x58),
         "X must NOT land in Arial-Bold — \\r after \\b1 must reset bold to initial"
       ).toBe(false);
     }
-    const arialPlain = usage.find((u) => u.key.family === "Arial" && !u.key.bold && !u.key.italic);
+    const arialPlain = usage.find(
+      (u) => u.key.family === "Arial" && u.key.weight === 400 && !u.key.italic
+    );
     expect(arialPlain, "Arial non-bold FontUsage must exist").toBeDefined();
     expect(arialPlain!.codepoints.has(0x58), "X must land in Arial non-bold").toBe(true);
   });
@@ -795,7 +809,9 @@ describe("font-collector left-to-right override order", () => {
         "X must NOT land in Arial-Italic — \\r after \\i1 must reset italic to initial"
       ).toBe(false);
     }
-    const arialPlain = usage.find((u) => u.key.family === "Arial" && !u.key.bold && !u.key.italic);
+    const arialPlain = usage.find(
+      (u) => u.key.family === "Arial" && u.key.weight === 400 && !u.key.italic
+    );
     expect(arialPlain, "Arial non-italic FontUsage must exist").toBeDefined();
     expect(arialPlain!.codepoints.has(0x58), "X must land in Arial non-italic").toBe(true);
   });
@@ -978,7 +994,7 @@ describe("native streaming ASS font collector edge cases", () => {
     // Works synchronously without calling ensureLoaded().
     const usage = collectFonts(macSsa);
     expect(usage).toHaveLength(1);
-    expect(usage[0]!.key).toEqual({ family: "Noto Sans CJK SC", bold: false, italic: false });
+    expect(usage[0]!.key).toEqual({ family: "Noto Sans CJK SC", weight: 400, italic: false });
     expect([...usage[0]!.codepoints].sort((a, b) => a - b)).toEqual([0x2c, 0x3000, 0x5b57, 0x6f22]);
   });
 
@@ -993,6 +1009,6 @@ describe("native streaming ASS font collector edge cases", () => {
       "Dialogue: 0:00:00.00,0:00:01.00,Default,A",
     ].join("\n");
     const usage = collectFonts(ass);
-    expect(usage[0]!.key).toEqual({ family: "Arial", bold: false, italic: true });
+    expect(usage[0]!.key).toEqual({ family: "Arial", weight: 400, italic: true });
   });
 });

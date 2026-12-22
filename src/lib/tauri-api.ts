@@ -189,6 +189,8 @@ export interface ReadTextResult {
   hadBom: boolean;
   /** True when malformed source bytes had to be replaced during decoding. */
   lossy: boolean;
+  /** Auto-detection relied on a short non-ASCII sample. */
+  ambiguousGuess: boolean;
   /** True only when UTF-16LE/BE was inferred conservatively without a BOM. */
   inferredWithoutBom: boolean;
   /** SHA-256 of the exact source bytes used for this read. */
@@ -197,18 +199,20 @@ export interface ReadTextResult {
   sourceByteLength: number;
 }
 
-/**
- * Read a text file with automatic encoding detection.
- *
- * Handles UTF-8, UTF-8 BOM, UTF-16 LE/BE, GBK, Big5, Shift_JIS, EUC-KR,
- * and other encodings via the Rust backend (chardetng + encoding_rs).
- * Returns clean UTF-8 text regardless of original encoding.
- */
-export function isInferredUtf16(result: Pick<ReadTextResult, "inferredWithoutBom">): boolean {
-  return result.inferredWithoutBom;
-}
+export type TextDecodingInfo = Pick<
+  ReadTextResult,
+  "encodingId" | "inferredWithoutBom" | "lossy" | "ambiguousGuess"
+>;
 
-export type TextDecodingInfo = Pick<ReadTextResult, "encodingId" | "inferredWithoutBom" | "lossy">;
+// Keep cached warnings independent of the full decoded subtitle text.
+export function textDecodingInfo({
+  encodingId,
+  inferredWithoutBom,
+  lossy,
+  ambiguousGuess,
+}: ReadTextResult): TextDecodingInfo {
+  return { encodingId, inferredWithoutBom, lossy, ambiguousGuess };
+}
 
 export function textDecodingWarnings(
   info: TextDecodingInfo,
@@ -216,6 +220,7 @@ export function textDecodingWarnings(
   t: DialogTranslator
 ): string[] {
   const warnings: string[] = [];
+  if (info.ambiguousGuess) warnings.push(t("msg_encoding_guess", fileName, info.encodingId));
   if (info.inferredWithoutBom) warnings.push(t("msg_inferred_utf16", fileName, info.encodingId));
   if (info.lossy) warnings.push(t("msg_lossy_decoding", fileName, info.encodingId));
   return warnings;
@@ -223,9 +228,10 @@ export function textDecodingWarnings(
 
 export async function readText(
   path: string,
-  onRead?: (result: ReadTextResult) => void
+  onRead?: (result: ReadTextResult) => void,
+  inputEncoding = "auto"
 ): Promise<string> {
-  const result = await readTextDetectEncoding(path);
+  const result = await readTextDetectEncoding(path, inputEncoding);
   onRead?.(result);
   return result.text;
 }
@@ -234,8 +240,14 @@ export async function readText(
  * Read a text file with encoding detection, returning both text and encoding name.
  * Useful when the UI needs to display the detected encoding.
  */
-export async function readTextDetectEncoding(path: string): Promise<ReadTextResult> {
-  return invoke<ReadTextResult>("read_text_detect_encoding", { path });
+export async function readTextDetectEncoding(
+  path: string,
+  inputEncoding = "auto"
+): Promise<ReadTextResult> {
+  return invoke<ReadTextResult>("read_text_detect_encoding", {
+    path,
+    ...(inputEncoding !== "auto" && { inputEncoding }),
+  });
 }
 
 /** Read a `.json` or `.csv` timing-map file as UTF-8 text via the scoped Rust reader. */
@@ -280,6 +292,7 @@ export async function writeText(path: string, content: string, overwrite = false
 
 export interface StyleEditWriteRequest {
   sourcePath: string;
+  encodingOptions?: { inputEncoding: string; utf8Output: boolean };
   expectedRevision: string;
   outputPath: string;
   content: string;
@@ -288,7 +301,7 @@ export interface StyleEditWriteRequest {
 /**
  * Write a previewed ASS/SSA style edit to a new sibling file.
  *
- * Rust re-reads and hashes the source, preserves its original encoding/BOM,
+ * Rust re-reads and hashes the source, preserves its encoding/BOM by default,
  * and uses an exclusive create-new destination open. A stale source or an output
  * that appeared after preview fails without replacing any file.
  */
@@ -298,6 +311,7 @@ export async function writeStyleEditOutput(request: StyleEditWriteRequest): Prom
     expectedRevision: request.expectedRevision,
     outputPath: request.outputPath,
     content: request.content,
+    ...(request.encodingOptions && { encodingOptions: request.encodingOptions }),
   });
 }
 
@@ -352,10 +366,10 @@ export interface FontLookupResult {
 /** Find a system font file by family name and style. Returns path + face index. */
 export async function findSystemFont(
   family: string,
-  bold: boolean,
+  weight: number,
   italic: boolean
 ): Promise<FontLookupResult> {
-  return invoke<FontLookupResult>("find_system_font", { family, bold, italic });
+  return invoke<FontLookupResult>("find_system_font", { family, weight, italic });
 }
 
 /** Subset a font file to only include the specified codepoints.
@@ -393,8 +407,8 @@ export interface LocalFontEntry {
   faceNames?: string[];
   /** Rust serde field name; kept for legacy direct IPC/test callers. */
   face_names?: string[];
-  /** True when OS/2 weight >= 600 */
-  bold: boolean;
+  /** OpenType numeric weight */
+  weight: number;
   /** True for Italic/Oblique styles */
   italic: boolean;
   /** File size in bytes (same value repeated across faces of one TTC) */
@@ -530,10 +544,10 @@ export async function cancelFontScan(scanId: number): Promise<void> {
 
 export async function resolveUserFont(
   family: string,
-  bold: boolean,
+  weight: number,
   italic: boolean
 ): Promise<FontLookupResult | null> {
-  return invoke<FontLookupResult | null>("resolve_user_font", { family, bold, italic });
+  return invoke<FontLookupResult | null>("resolve_user_font", { family, weight, italic });
 }
 
 /** Remove a font source. Rust owns the source kind, root, and scope, so the
@@ -622,15 +636,15 @@ export async function clearFontCache(): Promise<void> {
   await invoke("clear_font_cache");
 }
 
-/** Look up a (family, bold, italic) tuple in the cache. Returns null when
+/** Look up a (family, weight, italic) tuple in the cache. Returns null when
  *  not found OR when the cache is unavailable — the embed pipeline treats
  *  both the same (fall through to the next resolution tier). */
 export async function lookupFontFamily(
   family: string,
-  bold: boolean,
+  weight: number,
   italic: boolean
 ): Promise<FontLookupResult | null> {
-  return invoke<FontLookupResult | null>("lookup_font_family", { family, bold, italic });
+  return invoke<FontLookupResult | null>("lookup_font_family", { family, weight, italic });
 }
 
 /** Shared streaming-invoke wrapper for both scan commands. Constructs a

@@ -1,5 +1,6 @@
 import FontSourceModal from "./FontSourceModal";
 import { LogPanel } from "../../lib/LogPanel";
+import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
 import { DropErrorBanner } from "../../lib/DropErrorBanner";
 import { renderSubtitleFileStrip } from "../../lib/subtitle-file-strip";
 import { sanitizeForDialog } from "../../lib/dedup-helpers";
@@ -12,6 +13,8 @@ import {
 export default function FontEmbed(props: FontEmbedProps) {
   const {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     filePaths,
     fileNames,
     fileCount,
@@ -86,6 +89,13 @@ export default function FontEmbed(props: FontEmbedProps) {
 
       {/* Selection-rejected banner */}
       <DropErrorBanner message={dropError} onDismiss={() => setDropError(null)} />
+
+      <SubtitleEncodingControls
+        filePaths={filePaths}
+        value={inputEncoding}
+        onChange={handleInputEncodingChange}
+        disabled={analyzing || embedding || sourceLocked}
+      />
 
       {cacheUnavailable && (
         <p className="text-xs ml-1" role="status" style={{ color: "var(--text-secondary)" }}>

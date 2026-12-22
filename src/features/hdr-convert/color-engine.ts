@@ -24,6 +24,19 @@ export const MAX_BRIGHTNESS = 10000;
 /** Nominal peak display luminance (cd/m²) */
 const HLG_L_W = 1000;
 
+export function maxBrightnessFor(eotf: Eotf): number {
+  return eotf === "HLG" ? HLG_L_W : MAX_BRIGHTNESS;
+}
+
+export function normalizeBrightness(nits: number, eotf: Eotf): number {
+  if (!Number.isFinite(nits) || nits < MIN_BRIGHTNESS) return DEFAULT_BRIGHTNESS;
+  // Above the reference display peak HLG maps multiple whites to the same code.
+  if (eotf === "HLG" && nits > HLG_L_W) {
+    throw new RangeError(`HLG brightness must be ${MIN_BRIGHTNESS}–${HLG_L_W} nits`);
+  }
+  return nits;
+}
+
 /** System gamma for L_W = 1000 cd/m²: γ = 1.2 + 0.42 * log10(L_W / 1000) */
 const HLG_GAMMA = 1.2;
 
@@ -133,23 +146,10 @@ export function sRgbToHdr(
   targetBrightness: number = DEFAULT_BRIGHTNESS,
   eotf: Eotf = "PQ"
 ): [number, number, number] {
+  targetBrightness = normalizeBrightness(targetBrightness, eotf);
   // Black passthrough — no conversion needed
   if (r === 0 && g === 0 && b === 0) {
     return [0, 0, 0];
-  }
-
-  // guard against NaN / Infinity / sub-1
-  // targetBrightness. NaN propagates through all subsequent math
-  // (scale = NaN / 203 = NaN, every pixel → 0 or undefined behavior).
-  // Negative or zero produces nonsense output without erroring out.
-  // Sub-1 is rejected because PQ + HLG transfer functions assume
-  // ≥1 nit reference; out of that range the math still runs but the
-  // result is meaningless. Snap silently to DEFAULT_BRIGHTNESS rather
-  // than throwing — the conversion pipeline runs against many
-  // user-influenced inputs and a hard throw here would abort entire
-  // subtitle conversion for one bad config value.
-  if (!Number.isFinite(targetBrightness) || targetBrightness < MIN_BRIGHTNESS) {
-    targetBrightness = DEFAULT_BRIGHTNESS;
   }
 
   try {

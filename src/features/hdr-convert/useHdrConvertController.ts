@@ -15,8 +15,8 @@ import {
   type StyleConfig,
 } from "./srt-converter";
 import { resolveOutputPath, DEFAULT_TEMPLATE } from "./output-naming";
-import { DEFAULT_BRIGHTNESS, MIN_BRIGHTNESS, MAX_BRIGHTNESS, type Eotf } from "./color-engine";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { DEFAULT_BRIGHTNESS, MIN_BRIGHTNESS, maxBrightnessFor, type Eotf } from "./color-engine";
+import { confirmFileChange } from "../../lib/confirm-file-change";
 
 import { parseFiniteNumberText } from "../../lib/strict-number";
 import { isHdrBrightnessInvalid, isHdrConvertDisabled } from "./hdr-ui-state";
@@ -72,10 +72,10 @@ const COMMON_FONTS_SET = new Set<string>(COMMON_FONTS);
 
 export function useHdrConvertController() {
   const { t } = useI18n();
+  const [inputEncoding, setInputEncoding] = useState("auto");
   const { hdrFiles, setHdrFiles, clearFile, isFileInUse, findLoadedInputConflictKeys } =
     useFileContext();
   const [eotf, setEotf] = useState<Eotf>("PQ");
-  const [brightness, setBrightness] = useState(DEFAULT_BRIGHTNESS);
   const [brightnessText, setBrightnessText] = useState(String(DEFAULT_BRIGHTNESS));
   const [template, setTemplate] = useState<string>(DEFAULT_TEMPLATE);
   const [customTemplate, setCustomTemplate] = useState("");
@@ -101,6 +101,8 @@ export function useHdrConvertController() {
   const pickGenRef = useRef(0);
   const fileContainerRef = useRef<HTMLDivElement>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
+  const maxBrightness = maxBrightnessFor(eotf);
+  const brightness = Math.round(parseFiniteNumberText(brightnessText) ?? DEFAULT_BRIGHTNESS);
 
   useEffect(() => {
     setLastActionResult(null);
@@ -137,18 +139,9 @@ export function useHdrConvertController() {
 
   useClickOutside(showFileList, fileContainerRef, () => setShowFileList(false));
 
-  const handleBrightnessChange = useCallback((value: string) => {
-    setBrightnessText(value);
-    const num = parseFiniteNumberText(value);
-    if (num !== null && num >= MIN_BRIGHTNESS && num <= MAX_BRIGHTNESS) {
-      setBrightness(Math.round(num));
-    }
-  }, []);
-
-  const brightnessInvalid = isHdrBrightnessInvalid(brightnessText, MIN_BRIGHTNESS, MAX_BRIGHTNESS);
+  const brightnessInvalid = isHdrBrightnessInvalid(brightnessText, MIN_BRIGHTNESS, maxBrightness);
 
   const handleBrightnessFromNits = useCallback((nits: number) => {
-    setBrightness(nits);
     setBrightnessText(String(nits));
   }, []);
 
@@ -210,6 +203,12 @@ export function useHdrConvertController() {
     templateInvalid,
     fpsInvalid,
   });
+
+  const handleInputEncodingChange = (encoding: string) => {
+    if (busyRef.current || processing) return;
+    setInputEncoding(encoding);
+    setLastActionResult(null);
+  };
 
   const handleSelectFiles = useCallback(async () => {
     if (busyRef.current || processing) return;
@@ -293,11 +292,6 @@ export function useHdrConvertController() {
     abortRef.current = controller;
     setProcessing(true);
     try {
-      if (brightness < MIN_BRIGHTNESS || brightness > MAX_BRIGHTNESS) {
-        addLog(t("msg_invalid_brightness", MIN_BRIGHTNESS, MAX_BRIGHTNESS), "error");
-        return;
-      }
-
       const paths = hdrFiles.filePaths;
       const selectedInputKeys = new Set(paths.map(normalizeOutputKey));
 
@@ -329,10 +323,10 @@ export function useHdrConvertController() {
         }
         const existingCount = existingOutputs.size;
         if (existingCount > 0) {
-          const confirmed = await ask(t("msg_overwrite_confirm", existingCount, paths.length), {
-            title: t("dialog_overwrite_title"),
-            kind: "warning",
-          });
+          const confirmed = await confirmFileChange(
+            t("msg_overwrite_confirm", existingCount, paths.length),
+            { action: "overwrite", t, signal: controller.signal }
+          );
           if (!confirmed || controller.signal.aborted) {
             addLog(t("msg_cancelled"), "info");
             setLastActionResult("cancelled");
@@ -399,11 +393,17 @@ export function useHdrConvertController() {
             let content: string;
             let fileWarned = false;
             try {
-              content = await readText(filePath, (read) => {
-                const warnings = textDecodingWarnings(read, fileName, t);
-                fileWarned = warnings.length > 0;
-                for (const warning of warnings) addLog(warning, "warn");
-              });
+              content = await readText(
+                filePath,
+                (read) => {
+                  if (read.lossy)
+                    throw new Error(t("msg_encoding_refused", fileName, read.encodingId));
+                  const warnings = textDecodingWarnings(read, fileName, t);
+                  fileWarned = warnings.length > 0;
+                  for (const warning of warnings) addLog(warning, "warn");
+                },
+                inputEncoding
+              );
             } catch (e) {
               failedCount++;
               addLog(t("msg_read_error", fileName, sanitizeError(e)), "error");
@@ -478,6 +478,7 @@ export function useHdrConvertController() {
   }, [
     hdrFiles,
     findLoadedInputConflictKeys,
+    inputEncoding,
     processing,
     brightnessInvalid,
     styleNumberInvalid,
@@ -507,13 +508,16 @@ export function useHdrConvertController() {
 
   return {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
     hdrFiles,
     eotf,
     setEotf,
     brightness,
     brightnessText,
+    maxBrightness,
     brightnessInvalid,
-    handleBrightnessChange,
+    handleBrightnessChange: setBrightnessText,
     handleBrightnessFromNits,
     template,
     setTemplate,

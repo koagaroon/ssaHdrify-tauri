@@ -6,7 +6,7 @@ import {
   copyPath,
   fileNameFromPath,
 } from "../../lib/tauri-api";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirmFileChange } from "../../lib/confirm-file-change";
 import { useI18n } from "../../i18n/useI18n";
 import { useFileContext } from "../../lib/FileContext";
 import type { Status } from "../../lib/StatusContext";
@@ -525,10 +525,7 @@ export function useBatchRenameController() {
       // confirmation dialog with the first 3 sample names so the user
       // sees exactly what will happen before committing.
       //
-      // Filename injection isn't a concern here: ask() from
-      // @tauri-apps/plugin-dialog renders the body as plain text via
-      // Windows TaskDialog, not HTML.
-      // Names with embedded HTML / markup render as literal characters.
+      // confirmFileChange renders the sanitized samples as plain text.
       // Suffix for the skipped-derive count. The in-place rename confirm
       // + the overwrite-existing confirm can both fire in the same run
       // (rename mode + outputs already exist), so the overwrite branch
@@ -544,7 +541,7 @@ export function useBatchRenameController() {
 
       if (outputMode === "rename") {
         // Strip BiDi overrides from filenames before rendering them in the
-        // OS-native dialog body. A subtitle file named with U+202E mid-
+        // confirmation dialog. A subtitle file named with U+202E mid-
         // string can visually reverse the arrow + target name in the
         // confirmation, tricking the user into approving an unintended
         // rename (CVE-2021-42574 class). Counts and other non-filename
@@ -558,13 +555,13 @@ export function useBatchRenameController() {
           .join("\n");
         const moreCount = targets.length - 3;
         const moreSuffix = moreCount > 0 ? "\n" + t("msg_rename_inplace_more", moreCount) : "";
-        const confirmed = await ask(
+        const confirmed = await confirmFileChange(
           t("msg_rename_inplace_confirm", targets.length) +
             "\n\n" +
             samples +
             moreSuffix +
             skippedSuffix,
-          { title: t("dialog_rename_inplace_title"), kind: "warning" }
+          { action: "rename", t, signal: abortRef.current?.signal }
         );
         if (!confirmed || abortRef.current?.signal.aborted) {
           addLog(t("msg_rename_cancelled"), "info");
@@ -574,7 +571,7 @@ export function useBatchRenameController() {
       }
 
       // Pre-flight overwrite check — same project-wide pattern as the
-      // other batch tabs. ANY existing target → single ask() with the
+      // other batch tabs. ANY existing target → single prompt with the
       // count; cancel preserves prior state, confirm proceeds. No-op
       // targets were filtered above so they don't inflate the count.
       //
@@ -609,12 +606,9 @@ export function useBatchRenameController() {
           // in rename mode. Copy modes skip the rename confirm entirely
           // and need this dialog to surface the count.
           const overwriteSuffix = outputMode === "rename" ? "" : skippedSuffix;
-          const confirmed = await ask(
+          const confirmed = await confirmFileChange(
             t("msg_overwrite_confirm", existingCount, targets.length) + overwriteSuffix,
-            {
-              title: t("dialog_overwrite_title"),
-              kind: "warning",
-            }
+            { action: "overwrite", t, signal: abortRef.current?.signal }
           );
           if (!confirmed || abortRef.current?.signal.aborted) {
             addLog(t("msg_rename_cancelled"), "info");

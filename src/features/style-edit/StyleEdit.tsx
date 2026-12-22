@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
 import { DropErrorBanner } from "../../lib/DropErrorBanner";
 import { LogPanel } from "../../lib/LogPanel";
 import NumberInput from "../../lib/NumberInput";
@@ -31,6 +32,10 @@ function valueChange(before: string | null, after: string | null, changes: boole
 export default function StyleEdit() {
   const {
     t,
+    inputEncoding,
+    handleInputEncodingChange,
+    utf8Output,
+    handleUtf8OutputChange,
     filePaths,
     fileNames,
     fileCount,
@@ -191,6 +196,15 @@ export default function StyleEdit() {
       })}
 
       <DropErrorBanner message={dropError} onDismiss={() => setDropError(null)} />
+
+      <SubtitleEncodingControls
+        filePaths={filePaths}
+        value={inputEncoding}
+        onChange={handleInputEncodingChange}
+        disabled={analyzing || writing}
+        utf8Output={utf8Output}
+        onUtf8OutputChange={handleUtf8OutputChange}
+      />
       {fileCount === 0 && !dropError && (
         <p className="text-xs ml-1" style={{ color: "var(--text-muted)" }}>
           {t("style_drop_hint")}

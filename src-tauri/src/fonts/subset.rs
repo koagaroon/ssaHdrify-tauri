@@ -2,19 +2,17 @@
 //! glyph subsetting.
 
 use super::*;
-use font_kit::family_name::FamilyName;
-use font_kit::handle::Handle;
-use font_kit::properties::{Properties, Style as FontKitStyle, Weight as FontKitWeight};
-use font_kit::source::SystemSource;
 use once_cell::sync::Lazy;
 use read_fonts::{collections::IntSet, TableProvider};
 use skera::{Plan, SubsetError, SubsetFlags};
 use skrifa::{FontRef, GlyphId, MetadataProvider, Tag};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
 use write_fonts::tables::cmap::{Cmap, PlatformId};
+
+pub(super) type FontRegistrations = Lazy<Mutex<HashMap<(String, u32), FontStamp>>>;
 
 /// Provenance cache: tracks (font path, face index) pairs returned by
 /// `find_system_font`. Only entries here are allowed to be read by
@@ -28,8 +26,7 @@ use write_fonts::tables::cmap::{Cmap, PlatformId};
 /// Never evicted — the set is bounded by the number of unique system
 /// fonts (typically < 1000), and eviction would introduce TOCTOU
 /// windows.
-pub(super) static ALLOWED_FONT_PATHS: Lazy<Mutex<HashSet<(String, u32)>>> =
-    Lazy::new(|| Mutex::new(HashSet::new()));
+pub(super) static ALLOWED_FONT_PATHS: FontRegistrations = Lazy::new(|| Mutex::new(HashMap::new()));
 
 /// Separate provenance set for persistent-cache lookups. When
 /// `lookup_family` returns a hit, the (path, face_index) pair is
@@ -40,93 +37,41 @@ pub(super) static ALLOWED_FONT_PATHS: Lazy<Mutex<HashSet<(String, u32)>>> =
 ///    to cache hits — cached paths point at user-picked folders, not
 ///    system dirs, and folding them into one set would either drop the
 ///    dir defense for system fonts (bad) or break cache lookups (worse).
-/// 2. The threat-model classification is different: system fonts are
-///    discovered via font-kit which guarantees the path lives under a
-///    known dir; cache hits are trusted on the strength of the
-///    in-process lookup having succeeded against an opened SQLite file
-///    (local-user, single-user, AppData-local).
+/// 2. System matches come from DirectWrite. Cache matches come from
+///    the validated user-selected font sources in the local database.
 ///
-/// Trusting cache hits in-process restores the design-locked CLI
-/// Situation B ("no --font-dir + cache exists → implicit cache use")
-/// and the GUI's lookup tier 2 that an earlier change broke by
-/// rejecting all cache rows as untrusted.
 /// See `register_cache_provenance` for the entry point.
-pub(super) static ALLOWED_CACHE_FONT_PATHS: Lazy<Mutex<HashSet<(String, u32)>>> =
-    Lazy::new(|| Mutex::new(HashSet::new()));
+pub(super) static ALLOWED_CACHE_FONT_PATHS: FontRegistrations =
+    Lazy::new(|| Mutex::new(HashMap::new()));
 
-/// Find a system font file path by family name, bold, and italic flags.
-/// Returns the path + face index. Prefers TTF/TTC over OTF/OTC for subtitle
-/// renderer compatibility (libass/VSFilter don't support OTF bold).
+/// Resolve an installed family or exact face without choosing an unrelated fallback font.
 pub fn find_system_font(
     family: String,
-    bold: bool,
+    weight: u16,
     italic: bool,
 ) -> Result<FontLookupResult, String> {
-    // Input validation: reject empty, oversized, or control-char-containing
-    // names. Use char count (codepoints), NOT byte length — a 100-char CJK
-    // family name is 300+ UTF-8 bytes and is perfectly legitimate.
-    // `parse_local_font_file` already counts codepoints when ingesting
-    // names; the lookup gate must agree, otherwise a font that scans into
-    // the index successfully gets rejected at lookup time.
     crate::util::validate_font_family(&family)?;
-
-    let source = SystemSource::new();
-
-    let mut props = Properties::new();
-    if bold {
-        props.weight = FontKitWeight::BOLD;
-    }
-    if italic {
-        props.style = FontKitStyle::Italic;
-    }
-
-    let handle = source
-        .select_best_match(&[FamilyName::Title(family.clone())], &props)
-        .map_err(|e| {
-            // Log the detailed error server-side; return a generic message
-            // to the frontend so OS-level paths never surface in user toasts.
-            // INFO not WARN: a missed system lookup is normal flow when the
-            // user hasn't picked local font sources yet, and the frontend
-            // surfaces "Missing" badges per font anyway. Bumping to warn
-            // would spam dev logs every time a batch is analyzed before
-            // sources are added; release builds (Warn+) hide info entirely.
-            log::info!("font lookup failed for '{family}' (bold={bold}, italic={italic}): {e}");
-            // The "Font not found:" prefix is parsed by the CLI shell
-            // (`bin/cli/main.rs` `resolve_embed_font`) to distinguish a
-            // benign system-miss from a real error under
-            // `--on-missing warn`. Any change to this prefix MUST update
-            // the matcher there in lockstep — the GUI doesn't care, but
-            // the CLI breaks silently.
-            format!("Font not found: {family} (bold={bold}, italic={italic})")
-        })?;
-
-    match handle {
-        Handle::Path { path, font_index } => {
-            let ext = path
-                .extension()
-                .and_then(|e| e.to_str())
-                // Use ascii-only fold for consistency with
-                // `has_allowed_font_extension` and `parse_local_font_file`
-                // — all font extensions are pure ASCII,
-                // so locale-aware `to_lowercase()` is unnecessary alloc.
-                .map(|e| e.to_ascii_lowercase())
-                .unwrap_or_default();
-
-            // OTF/OTC warning: libass/VSFilter don't support OTF bold rendering.
-            // font-kit's select_best_match returns the system's preferred match
-            // and has no API to filter by format. Enumerating the family and
-            // loading each face to check style properties is too expensive for
-            // a font lookup hot path. Accept the OTF and warn.
-            if ext == "otf" || ext == "otc" {
-                log::warn!(
-                    "Using OTF font for '{}' — bold may not render in libass/VSFilter",
-                    family
-                );
-            }
-
-            register_font_path(&path, font_index)
+    super::validate_weight(weight)?;
+    #[cfg(windows)]
+    {
+        let Some((path, index)) = super::directwrite::lookup(&family, weight, italic)? else {
+            // The CLI uses this prefix to distinguish a normal miss from a provider failure.
+            return Err(format!(
+                "Font not found: {family} (weight={weight}, italic={italic})"
+            ));
+        };
+        if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("otf") || ext.eq_ignore_ascii_case("otc"))
+        {
+            log::warn!("Using OTF font for '{family}' — bold may not render in libass/VSFilter");
         }
-        Handle::Memory { .. } => Err("Font is memory-only (no file path available)".to_string()),
+        register_font_path(&path, index)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = italic;
+        Err("System font matching requires Windows".into())
     }
 }
 
@@ -139,11 +84,11 @@ pub(super) fn register_font_path(path: &Path, font_index: u32) -> Result<FontLoo
     let canonical_string = normalize_canonical_path(&canonical.to_string_lossy());
     // validate the canonical path through
     // `validate_ipc_path` for parity with `register_cache_provenance`
-    // (above). System-font paths come from font-kit's OS enumeration
+    // (above). System-font paths come from DirectWrite
     // and pass through canonicalize() + the system-fonts-dir constraint
     // — both stronger gates than cache rows have — but the symmetric
     // validate call is cheap defense-in-depth that closes the asymmetry.
-    // If a future change to font-kit, the system
+    // If a future change to DirectWrite, the system
     // font enumeration, or normalize_canonical_path lets through a
     // path with control chars / BiDi / `..` segments, this is the
     // final gate before the trust set commits.
@@ -153,6 +98,11 @@ pub(super) fn register_font_path(path: &Path, font_index: u32) -> Result<FontLoo
         ProvenanceSetKind::System,
         canonical_string.clone(),
         font_index,
+        FontStamp::from_metadata(
+            &canonical
+                .metadata()
+                .map_err(|_| "Cannot inspect the system font")?,
+        )?,
     )?;
     Ok(FontLookupResult {
         path: canonical_string,
@@ -190,26 +140,20 @@ pub(super) fn provenance_overflow_message(kind: ProvenanceSetKind) -> String {
 }
 
 pub(super) fn insert_with_cap(
-    cache: &Lazy<Mutex<HashSet<(String, u32)>>>,
+    cache: &FontRegistrations,
     kind: ProvenanceSetKind,
     canonical_string: String,
     face_index: u32,
+    stamp: FontStamp,
 ) -> Result<(), String> {
     let mut set = cache
         .lock()
         .map_err(|_| "Internal error: font path cache corrupted".to_string())?;
-    // Single HashSet hit via `insert` (returns true if newly added).
-    // Was previously `contains` + `insert` — two lookups for the
-    // common case. `insert` returning true means the slot was free
-    // before; cache.len() now reflects the post-insert count, so the
-    // cap check uses `>` (strictly above the pre-insert size limit).
     let entry = (canonical_string, face_index);
-    let newly_added = set.insert(entry.clone());
-    if newly_added && set.len() > MAX_PROVENANCE_CACHE_SIZE {
-        // Roll back the speculative insert so the cap is firm.
-        set.remove(&entry);
+    if set.len() >= MAX_PROVENANCE_CACHE_SIZE && !set.contains_key(&entry) {
         return Err(provenance_overflow_message(kind));
     }
+    set.insert(entry, stamp);
     Ok(())
 }
 
@@ -234,7 +178,7 @@ pub fn clear_cache_provenance() {
 pub(crate) fn cache_provenance_contains(path: &str, face_index: u32) -> bool {
     ALLOWED_CACHE_FONT_PATHS
         .lock()
-        .is_ok_and(|cache| cache.contains(&(path.to_string(), face_index)))
+        .is_ok_and(|cache| cache.contains_key(&(path.to_string(), face_index)))
 }
 
 /// Register a persistent-cache lookup hit into the cache provenance
@@ -289,6 +233,7 @@ pub fn register_cache_provenance(hit: &crate::font_cache::FontLookupResult) -> R
         ProvenanceSetKind::Cache,
         hit.font_path().to_string(),
         face_index,
+        hit.stamp,
     )
 }
 
@@ -517,38 +462,21 @@ pub fn subset_font(
     // server-grade hostile-process boundary.
     let canonical_string = normalize_canonical_path(&canonical.to_string_lossy());
     let registered_key = (canonical_string.clone(), font_index);
-    // (readability): name each tier flag for what
-    // it asserts when `true` — "accepted via this tier" — rather than
-    // "is this tier's nature." Each variable evaluates lazily: once a
-    // prior tier accepts, subsequent ones short-circuit to `false`.
-    // The downstream gate (the system-fonts-dir directory-residency
-    // check + the magic-byte sniff skip later in `subset_font`)
-    // keys off `accepted_via_system`
-    // specifically because system fonts get the extra dir-residency
-    // check on top of the registration. Cache + user tiers are
-    // checked only when system didn't accept and are NOT individually
-    // referenced after the gate; collapsing them into one boolean
-    // would lose the lazy-evaluation ordering this relies on.
-    let accepted_via_system = ALLOWED_FONT_PATHS
-        .lock()
-        .map_err(|_| "Internal error: font path cache corrupted".to_string())?
-        .contains(&registered_key);
-    let accepted_via_cache = if accepted_via_system {
-        false
-    } else {
-        ALLOWED_CACHE_FONT_PATHS
-            .lock()
-            .map_err(|_| "Internal error: font path cache corrupted".to_string())?
-            .contains(&registered_key)
+    let registered = |map: &FontRegistrations| {
+        map.lock()
+            .map(|entries| entries.get(&registered_key).copied())
+            .map_err(|_| "Internal error: font path cache corrupted".to_string())
     };
-    let accepted_via_user = if accepted_via_system || accepted_via_cache {
-        false
+    let system_stamp = registered(&ALLOWED_FONT_PATHS)?;
+    let accepted_via_system = system_stamp.is_some();
+    let expected = if let Some(stamp) = system_stamp {
+        stamp
+    } else if let Some(stamp) = registered(&ALLOWED_CACHE_FONT_PATHS)? {
+        stamp
     } else {
-        is_user_font_face_registered(&canonical_string, font_index)?
+        registered_font_stamp(&canonical_string, font_index)?
+            .ok_or("Font path was not discovered by a scan command")?
     };
-    if !accepted_via_system && !accepted_via_cache && !accepted_via_user {
-        return Err("Font path was not discovered by a scan command".to_string());
-    }
 
     // Defense-in-depth: system-discovered paths must live under a known
     // system fonts directory. User-picked paths (session DB) and cache
@@ -607,29 +535,17 @@ pub fn subset_font(
     // already passed the stricter `is_in_system_fonts_dir` gate above,
     // and OS font directories are guaranteed to contain real fonts.
     // Cache + user tiers go through the sniff.
+    use std::io::{Read, Seek};
+    let mut file = fs::File::open(&canonical).map_err(|e| {
+        log::warn!("open font file failed for '{filename}': {e}");
+        format!("Cannot open font file '{filename}'")
+    })?;
+    expected.check(&file)?;
     if !accepted_via_system {
-        use std::io::Read;
         let mut header = [0u8; 4];
-        let mut probe = fs::File::open(&canonical).map_err(|e| {
-            log::warn!("open font for sniff failed for '{filename}': {e}");
-            format!("Cannot open font file '{filename}'")
-        })?;
-        probe.read_exact(&mut header).map_err(|e| {
-            log::warn!("read font header failed for '{filename}': {e}");
-            format!("Cannot read font header for '{filename}'")
-        })?;
-        // Recognized font magic numbers per the OpenType / TrueType
-        // specs: `\0\1\0\0` (sfnt-flavored TrueType), `OTTO` (sfnt
-        // with CFF outlines), `ttcf` (collection), `true` (Apple
-        // TrueType). `typ1` (PostScript Type 1) intentionally omitted —
-        // not supported by Skrifa, would fail parse anyway,
-        // and is so rare that the false-reject cost is bounded to
-        // archive-only fonts.
-        // renamed from `is_font` — true here means
-        // "has a recognized OpenType / TrueType signature", which is
-        // narrower than "is a font". PostScript Type 1 fonts ARE
-        // fonts but lack any of these magic numbers; the comment
-        // above documents the deliberate Type 1 exclusion.
+        file.read_exact(&mut header)
+            .map_err(|_| format!("Cannot read font header for '{filename}'"))?;
+        file.rewind().map_err(|_| "Cannot rewind font file")?;
         let has_recognized_font_signature =
             matches!(&header, b"\x00\x01\x00\x00" | b"OTTO" | b"ttcf" | b"true");
         if !has_recognized_font_signature {
@@ -637,35 +553,19 @@ pub fn subset_font(
                 "Font file '{filename}' has no recognized font signature"
             ));
         }
-        drop(probe);
     }
 
-    // bounded-read TOCTOU mitigation. Parity
-    // with the same change in `parse_local_font_file` above —
-    // `fs::read` is unbounded and a hostile file swap between the
-    // earlier metadata fetch and this read could force a
-    // multi-GB allocation before the post-read recheck below
-    // catches it. `File::open + take(MAX_FONT_DATA_SIZE + 1) +
-    // read_to_end` caps the buffer at the OS layer; the +1 byte
-    // disambiguates "at cap" from "over cap" so the recheck below
-    // cleanly identifies an over-cap read.
-    let font_data = {
-        use std::io::Read;
-        let file = std::fs::File::open(&canonical).map_err(|e| {
-            log::warn!("open font file failed for '{filename}': {e}");
-            format!("Failed to read font file '{filename}'")
-        })?;
-        let mut buf = Vec::new();
-        let mut limited = file.take(MAX_FONT_DATA_SIZE + 1);
-        limited.read_to_end(&mut buf).map_err(|e| {
+    // Read and recheck the same open file used for the header, even if its path is replaced.
+    let mut font_data = Vec::new();
+    (&file)
+        .take(MAX_FONT_DATA_SIZE + 1)
+        .read_to_end(&mut font_data)
+        .map_err(|e| {
             log::warn!("read font file failed for '{filename}': {e}");
             format!("Failed to read font file '{filename}'")
         })?;
-        buf
-    };
-
-    // Post-read size check (TOCTOU mitigation — file could grow between stat and read).
-    // kept as belt-and-suspenders for the bounded-read above.
+    expected.check(&file)?;
+    drop(file);
     if font_data.len() as u64 > MAX_FONT_DATA_SIZE {
         return Err(format!(
             "Font file too large after read ({:.1} MB, max {} MB)",
