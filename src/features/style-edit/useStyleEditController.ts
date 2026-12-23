@@ -25,10 +25,12 @@ import { useLogPanel } from "../../lib/useLogPanel";
 import { useTabStatus } from "../../lib/useTabStatus";
 import {
   createStyleDocumentPlanner,
+  StyleEditError,
   type StyleEditOperations,
   type StyleEditRow,
 } from "./style-editor";
 import { deriveStyledPath } from "./style-output";
+import { ASS_PROPERTIES, parseAssStyle, validSelection, type Appearance } from "./ass-style";
 import {
   filterAndDedupeStyleEditPaths,
   isStyleEditWriteDisabled,
@@ -98,8 +100,11 @@ export function useStyleEditController() {
   const [sourceFontFamily, setSourceFontFamily] = useState("");
   const [fontSizeEnabled, setFontSizeEnabled] = useState(false);
   const [targetFontSize, setTargetFontSize] = useState("48");
-  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
-  const [selectionReady, setSelectionReady] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const [appearance, setAppearance] = useState<Appearance>({ line: "", fields: ASS_PROPERTIES });
+  const parsedStyle = useMemo(() => parseAssStyle(appearance.line), [appearance.line]);
+  // A row may temporarily match a preset. Keep its manual exclusion when it changes again.
+  const [excludedRows, setExcludedRows] = useState<Set<string>>(new Set());
   const [analyzing, setAnalyzing] = useState(false);
   const [writing, setWriting] = useState(false);
   const [progress, setProgress] = useState<{ processed: number; total: number } | null>(null);
@@ -110,7 +115,6 @@ export function useStyleEditController() {
 
   const pickGenerationRef = useRef(0);
   const busyRef = useRef(false);
-  const previousChangeableKeysRef = useRef<Set<string>>(new Set());
   const abortRef = useRef<AbortController | null>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
   const fileContainerRef = useRef<HTMLDivElement>(null);
@@ -119,7 +123,7 @@ export function useStyleEditController() {
   const fileNames = useMemo(() => styleFiles?.fileNames ?? [], [styleFiles]);
   const fileCount = filePaths.length;
 
-  const validation = useMemo(
+  const quickValidation = useMemo(
     () =>
       validateStyleEditOperations({
         fontFamilyEnabled,
@@ -139,8 +143,21 @@ export function useStyleEditController() {
     ]
   );
 
+  const validation = useMemo(
+    () =>
+      advanced
+        ? {
+            ...quickValidation,
+            hasEnabledOperation: true,
+            valid: parsedStyle.error === null && validSelection(appearance.fields),
+          }
+        : quickValidation,
+    [advanced, quickValidation, parsedStyle, appearance.fields]
+  );
+
   const operations = useMemo<StyleEditOperations>(() => {
     if (!validation.valid) return {};
+    if (advanced) return { appearance };
     return {
       ...(fontFamilyEnabled
         ? {
@@ -155,7 +172,7 @@ export function useStyleEditController() {
         ? { fontSize: { enabled: true, targetSize: validation.targetFontSize! } }
         : {}),
     };
-  }, [validation, fontFamilyEnabled, sourceFilterEnabled, fontSizeEnabled]);
+  }, [validation, advanced, appearance, fontFamilyEnabled, sourceFilterEnabled, fontSizeEnabled]);
 
   const preview = useMemo(() => {
     const rows: StylePreviewRow[] = [];
@@ -182,11 +199,17 @@ export function useStyleEditController() {
         }
         outputPaths.set(file.path, outputPath);
       } catch (error) {
-        errors.set(file.path, { kind: "document", reason: sanitizeError(error) });
+        const reason =
+          error instanceof StyleEditError && error.code === "legacy-style"
+            ? t("style_legacy")
+            : error instanceof StyleEditError && error.code === "missing-property" && error.property
+              ? t("style_missing_property", t("style_field_" + error.property), error.property)
+              : sanitizeError(error);
+        errors.set(file.path, { kind: "document", reason });
       }
     }
     return { rows, errors, outputPaths };
-  }, [loadedFiles, operations, validation.valid]);
+  }, [loadedFiles, operations, validation.valid, t]);
 
   const changeableKeys = useMemo(
     () => new Set(preview.rows.filter((row) => row.willChange).map((row) => row.key)),
@@ -195,18 +218,14 @@ export function useStyleEditController() {
 
   useEffect(() => {
     if (!validation.valid) return;
-    const previous = previousChangeableKeysRef.current;
-    setSelectedRows((current) => reconcileStyleSelection(current, previous, changeableKeys));
-    previousChangeableKeysRef.current = new Set(changeableKeys);
-    setSelectionReady(true);
     setLastActionResult(null);
   }, [changeableKeys, validation.valid]);
 
-  const effectiveSelectedRows = useMemo(
-    () => preview.rows.filter((row) => row.willChange && selectedRows.has(row.key)),
-    [preview.rows, selectedRows]
+  const selectedRows = useMemo(
+    () => reconcileStyleSelection(excludedRows, changeableKeys),
+    [excludedRows, changeableKeys]
   );
-  const effectiveSelectedCount = effectiveSelectedRows.length;
+  const effectiveSelectedCount = selectedRows.size;
 
   const previewEmptyMessage = useMemo(() => {
     if (fileCount === 0) return t("style_no_preview");
@@ -220,7 +239,7 @@ export function useStyleEditController() {
     fileCount,
     busy: analyzing || writing,
     operationsValid: validation.valid && preview.errors.size === 0,
-    effectiveSelectedRowCount: selectionReady ? effectiveSelectedCount : 0,
+    effectiveSelectedRowCount: effectiveSelectedCount,
   });
 
   useClickOutside(showFileList, fileContainerRef, () => setShowFileList(false));
@@ -293,9 +312,7 @@ export function useStyleEditController() {
         }
 
         if (generation !== pickGenerationRef.current) return;
-        setSelectionReady(false);
-        previousChangeableKeysRef.current = new Set();
-        setSelectedRows(new Set());
+        setExcludedRows(new Set());
         setLoadedFiles(nextFiles);
         setStyleFiles({
           filePaths: nextFiles.map((file) => file.path),
@@ -319,8 +336,7 @@ export function useStyleEditController() {
     setInputEncoding(encoding);
     // Invalidate the old edit plan even if the new decoder rejects a file.
     setLoadedFiles([]);
-    setSelectionReady(false);
-    setSelectedRows(new Set());
+    setExcludedRows(new Set());
     if (!filePaths.length) return;
     busyRef.current = true;
     try {
@@ -386,9 +402,7 @@ export function useStyleEditController() {
     abortRef.current?.abort();
     clearFile("style");
     setLoadedFiles([]);
-    setSelectedRows(new Set());
-    setSelectionReady(false);
-    previousChangeableKeysRef.current = new Set();
+    setExcludedRows(new Set());
     setAnalyzing(false);
     setWriting(false);
     setProgress(null);
@@ -420,7 +434,9 @@ export function useStyleEditController() {
 
       const writableTargets = loadedFiles.flatMap((file) => {
         const selectedRowIds = preview.rows
-          .filter((row) => row.filePath === file.path && selectedRows.has(row.key))
+          .filter(
+            (row) => row.willChange && row.filePath === file.path && selectedRows.has(row.key)
+          )
           .map((row) => row.id);
         const outputPath = preview.outputPaths.get(file.path);
         return selectedRowIds.length > 0 && outputPath
@@ -580,7 +596,7 @@ export function useStyleEditController() {
   ]);
 
   const toggleRowSelection = useCallback((rowKey: string) => {
-    setSelectedRows((current) => {
+    setExcludedRows((current) => {
       const next = new Set(current);
       if (next.has(rowKey)) next.delete(rowKey);
       else next.add(rowKey);
@@ -590,14 +606,14 @@ export function useStyleEditController() {
   }, []);
 
   const selectAllRows = useCallback(() => {
-    setSelectedRows(new Set(changeableKeys));
-    setLastActionResult(null);
-  }, [changeableKeys]);
-
-  const clearRowSelection = useCallback(() => {
-    setSelectedRows(new Set());
+    setExcludedRows(new Set());
     setLastActionResult(null);
   }, []);
+
+  const clearRowSelection = useCallback(() => {
+    setExcludedRows(new Set(preview.rows.map((row) => row.key)));
+    setLastActionResult(null);
+  }, [preview.rows]);
 
   const requestCancel = useCallback(() => {
     abortRef.current?.abort();
@@ -668,6 +684,11 @@ export function useStyleEditController() {
     setFontSizeEnabled,
     targetFontSize,
     setTargetFontSize,
+    advanced,
+    setAdvanced,
+    appearance,
+    setAppearance,
+    parsedStyle,
     validation,
     preview,
     changeableKeys,

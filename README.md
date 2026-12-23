@@ -96,7 +96,7 @@ The project supports Windows 10/11 x64 only, including source builds and release
 | **时间轴偏移 / Timing Shift**           | 批量调整字幕时间戳；支持单一偏移（可限定起始时间点）或导入 `.json` / `.csv` 分段时间轴映射表，并实时预览效果 / Batch-adjust subtitle timestamps using either a single offset (optionally after a chosen timestamp) or an imported `.json` / `.csv` timing map, with live preview                                                                                                                                                            |
 | **字体嵌入 / Font Embedding**           | 自动检测字幕引用的字体，在系统字体库或本地字体来源中匹配，并把子集化后的字体嵌入 ASS 文件 / Detect fonts referenced by the subtitle, match them from system or local font sources, and embed subset fonts into the ASS file                                                                                                                                                                                                                 |
 | **批量重命名 / Batch Rename**           | 自动匹配视频和字幕，并按视频文件名重命名字幕；当同一视频匹配到多个候选字幕时，可手动选择并调整配对，也可以启用多字幕模式，为每个视频保留多种语言的外挂字幕文件。 / Automatically match videos and subtitles, then rename subtitles after the video filename; when one video has multiple subtitle candidates, manually choose and adjust pairings, or enable multi-subtitle mode to keep multiple language sidecar subtitles for each video |
-| **样式编辑 / Style Edit**               | 批量预览并修改 ASS/SSA `Style:` 行的字体族和字号。两项操作可独立启用，也可以只替换指定的原字体；行内 `\fn` / `\fs` 标签保持不变。 / Preview and batch-edit font family and size in ASS/SSA `Style:` rows. Enable either operation independently, optionally filter one source family, and leave inline `\fn` / `\fs` tags untouched.                                                                                                        |
+| **样式编辑 / Style Edit**               | 批量修改 ASS/SSA 字体和字号。桌面端可粘贴 ASS 样式、保存预设，逐项预览并应用全部或指定属性。 / Batch-edit ASS/SSA fonts and sizes. On desktop, paste ASS styles, save presets and preview changes to all or selected properties.                                                                                                                                                                                                            |
 
 > [!TIP]
 > **完整支持非 ASCII 路径** — 包含中文、日文或其他非 ASCII 字符的文件路径都可以正常处理。Tauri 和 Rust 底层使用 Unicode API，不受传统 ANSI 编码限制。
@@ -210,14 +210,31 @@ Skera preserves localized font names and changes in character width across font 
 
 ### 样式编辑 / Style Edit
 
-1. 选择一个或多个 ASS/SSA 文件；应用会读取每个文件的 `[V4+ Styles]` 或 `[V4 Styles]` 表，并在写入前列出全部 `Style:` 行 / Select one or more ASS/SSA files; the app reads each `[V4+ Styles]` or `[V4 Styles]` table and lists every `Style:` row before writing
-2. 独立启用「更改字体族」和/或「更改字号」。字体族操作还可以限定为只替换一个指定的原字体 / Independently enable **Change font family** and/or **Change font size**. The family operation can optionally replace only one specified source family
-3. 在预览表中逐行确认旧值和新值；默认勾选所有会发生变化的行，也可以取消任意行 / Review old and new values row by row; every effective change is checked by default, and any row can be cleared
-4. 点击「写入」。输出固定为源文件旁的 `.styled.ass` / `.styled.ssa` 新文件；如果目标已存在，本次不会覆盖它 / Click **Write**. Output is always a new sibling `.styled.ass` / `.styled.ssa` file; an existing target is never overwritten
+在「样式编辑」中选择一个或多个字幕文件，按需要选择模式。 / Select one or more subtitle files in **Style Edit** and choose a mode.
 
-编辑器只修改样式表中的 `Fontname` 和 `Fontsize` 字段，并按文件自己的 `Format:` 列顺序解析。它不会全局替换对话或注释文字，也不会更改行内 `\fn` / `\fs` 覆盖标签。默认保留原编码、字节顺序标记和换行符。若写入后重新读取会改变字符，程序会拒绝写入，可改选「输出编码」中的 UTF-8（无 BOM）。预览后源文件如有变化，需重新预览。
+- **快捷编辑 / Quick edit**（ASS、SSA）— 可单独修改字体族或字号，也可同时修改。更换字体族时可限定原字体。 / Change the font family, size, or both. Optionally restrict the family replacement to one source font.
+- **ASS 高级编辑 / Advanced ASS**（桌面端 / desktop）— 粘贴一行标准 ASS `Style:` 定义或点击「填入示例」。可以直接编辑各项属性。 / Paste a single standard ASS `Style:` line or click **Use example**. Edit individual values below the line.
 
-The editor changes only `Fontname` and `Fontsize` fields in the style table and follows each file's own `Format:` column order. It does not globally replace dialogue or comment text, and it leaves inline `\fn` / `\fs` override tags untouched. By default the editor preserves the source encoding, byte-order mark and line endings. It checks that the saved bytes would decode back to exactly the edited text before writing. If a character would change, choose **UTF-8 without BOM** under **Output encoding**. Preview again if the source changes.
+```text
+Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,20,20,20,1
+```
+
+**例：只改整季字幕的正文描边 / Example — change only the dialogue outline across a season**
+
+1. 点击「取消全选属性」，勾选「描边宽度」并填入 `2.5`。如需应用全部 22 项属性，点击「整套外观」。 / Click **Clear properties**, check **Outline width**, and enter `2.5`. Choose **Full style** to apply all 22 properties.
+2. 「另存预设」默认使用粘贴行中的样式名。可自行命名，例如「正文描边」，以便下次加载。 / **Save as new** suggests the pasted style name. Give the preset a name such as “Dialogue outline” to reuse it later.
+3. 在预览中只保留正文行的勾选。展开变化列表可逐项核对原值和新值。 / Leave only dialogue styles checked in the preview. Expand each row’s changes to review every old and new value.
+4. 点击「写入」。结果另存为同目录下的 `.styled.ass` 或 `.styled.ssa`，不会覆盖原文件或已有输出。 / Click **Write** to create new `.styled.ass` or `.styled.ssa` files alongside the originals. Existing files are never overwritten.
+
+预设在本机保存整行样式和勾选的属性（最多 100 个），不保存字幕路径或行选择。可以更新、重命名、复制或删除预设。复制使用已保存的版本。旧版 SSA 的 `[V4 Styles]` 请使用快捷编辑。命令行 `style-edit` 仍提供字体族和字号编辑。
+
+Up to 100 presets are saved locally with their full style line and checked properties. File paths and row selections stay out of presets. You can update, rename, duplicate or delete presets. Duplicate uses the saved version. Use Quick edit for legacy SSA `[V4 Styles]`. The `style-edit` command keeps its font family and size options.
+
+粘贴的样式行须按标准顺序包含 23 个字段，包括样式名。颜色格式为 `&HAABBGGRR`，开关使用 `-1`（开）或 `0`（关）。所有字段都需通过校验。目标文件按自身 `Format:` 列名匹配，缺少勾选的列时会阻止写入。原样式名、对白、注释和行内覆盖标签（如 `\fn`、`\fs`）保持不变。
+
+A pasted line needs 23 fields in [standard ASS order](https://github.com/libass/libass/wiki/ASS-File-Format-Guide#style-sections), including the name. Use `&HAABBGGRR` for colors and `-1` (on) or `0` (off) for switches. All fields must pass validation. The editor matches selected properties by each destination’s `Format:` column names and blocks writing if a selected column is missing. Existing style names, dialogue, comments and inline overrides such as `\fn` and `\fs` stay intact.
+
+默认保留原编码、字节顺序标记和换行符。若编码无法保留字符，请选择 UTF-8（无 BOM）。预览后源文件有变化时需重新预览。 / The default preserves the original encoding, byte-order mark and line endings. If the encoding cannot preserve a character, choose UTF-8 without a byte-order mark. Preview again if the source changes.
 
 > [!NOTE]
 > 样式编辑同时提供桌面端预览和独立 CLI 子命令 `ssahdrify-cli style-edit`（不属于 `chain`）。每个源文件上限为 50 MiB；桌面端单次选择上限为 500 个文件、200 MiB 源文件字节、内存中保留的 200 MiB 解码文本和 2,000 个 Style 行，超过任一上限时会拒绝整个选择，以保证写入前的预览完整。
@@ -613,9 +630,9 @@ npm run build:all
 
 The [v1.9.1 source archive](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.1) contains Rusty V8 150.4.0 and the glibc math sources. Use the [v1.9.1 relinking instructions](https://github.com/koagaroon/ssaHdrify-tauri/blob/v1.9.1/README.md#修改-v8-数学代码并重新链接-cli--modify-v8-math-code-and-relink-the-cli) with that archive.
 
-**v1.9.4** — 从 [v1.9.4 发布页面](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.4) 下载 `ssahdrify_v1.9.4_source.tar.gz`，解压到 Cargo 缓存所在的盘符。`ssahdrify-v1.9.4-source/` 目录包含应用源码 `app/` 和 [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe) 源码 `rusty_v8/`，包括[固定版本的 V8](https://github.com/denoland/v8/tree/297f7771e10071f09a77a53b3d1955957e4ceca5)、`tools/win` 和其他子模块。仅下载 crates.io 的包不足以重建 V8。
+从 [发布页面](https://github.com/koagaroon/ssaHdrify-tauri/releases) 选择对应版本，下载配套源码包，解压到 Cargo 缓存所在的盘符。以 v1.10.0 为例，发布后的文件名为 `ssahdrify_v1.10.0_source.tar.gz`。`ssahdrify-v1.10.0-source/` 目录包含应用源码 `app/` 和 [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe) 源码 `rusty_v8/`，包括[固定版本的 V8](https://github.com/denoland/v8/tree/297f7771e10071f09a77a53b3d1955957e4ceca5)、`tools/win` 和其他子模块。仅下载 crates.io 的包不足以重建 V8。
 
-Download `ssahdrify_v1.9.4_source.tar.gz` from the [v1.9.4 release](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.4) and extract it on the same drive as the Cargo cache. The `ssahdrify-v1.9.4-source/` directory contains the application in `app/` and [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe) in `rusty_v8/`, including [the pinned V8 revision](https://github.com/denoland/v8/tree/297f7771e10071f09a77a53b3d1955957e4ceca5), `tools/win`, and all other submodules. The crates.io package alone lacks source-build inputs.
+Download the companion archive for your version from [Releases](https://github.com/koagaroon/ssaHdrify-tauri/releases) and extract it on the same drive as the Cargo cache. For v1.10.0, the archive will be named `ssahdrify_v1.10.0_source.tar.gz` upon publication. The `ssahdrify-v1.10.0-source/` directory contains the application in `app/` and [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe) in `rusty_v8/`, including [the pinned V8 revision](https://github.com/denoland/v8/tree/297f7771e10071f09a77a53b3d1955957e4ceca5), `tools/win`, and all other submodules. The crates.io package alone lacks source-build inputs.
 
 在 `rusty_v8/third_party/llvm-libc/src/` 中修改数学实现，保持 V8 接口和构建特性不变。除上述 Windows 构建环境外，还需要 Python 3、`curl`、网络连接和足够的磁盘空间。构建脚本会下载所需的工具，包括 libclang。若使用自定义 LLVM，请使用 libclang 21.1 或更高版本，并将 `LIBCLANG_PATH` 指向 `libclang.dll` 所在目录。
 

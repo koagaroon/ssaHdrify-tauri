@@ -1,8 +1,22 @@
 import { ASCII_CONTROL_CHARS, hasUnicodeControls } from "../../lib/unicode-controls";
 import { parseFiniteNumberText } from "../../lib/strict-number";
+import {
+  ASS_COLUMNS,
+  parseAssStyle,
+  validSelection,
+  type Appearance,
+  type AssProperty,
+} from "./ass-style";
 
 export type StyleSectionKind = "ass-v4-plus" | "ssa-v4";
-export type StyleEditChangeKind = "fontFamily" | "fontSize";
+export type StyleEditChangeKind =
+  "fontFamily" | "fontSize" | Exclude<AssProperty, "Fontname" | "Fontsize">;
+
+export interface StyleFieldChange {
+  field: AssProperty;
+  before: string;
+  after: string;
+}
 
 export interface FontFamilyEditOperation {
   enabled: boolean;
@@ -17,6 +31,7 @@ export interface FontSizeEditOperation {
 }
 
 export interface StyleEditOperations {
+  appearance?: Appearance;
   fontFamily?: FontFamilyEditOperation | undefined;
   fontSize?: FontSizeEditOperation | undefined;
 }
@@ -31,6 +46,7 @@ export interface StyleEditRow {
   fontSizeBefore: string | null;
   fontSizeAfter: string | null;
   changes: StyleEditChangeKind[];
+  fieldChanges: StyleFieldChange[];
   willChange: boolean;
 }
 
@@ -62,6 +78,8 @@ export type StyleEditErrorCode =
   | "too-many-lines"
   | "too-many-styles"
   | "invalid-operation"
+  | "legacy-style"
+  | "missing-property"
   | "missing-style-section"
   | "duplicate-style-section"
   | "missing-format"
@@ -74,12 +92,19 @@ export type StyleEditErrorCode =
 export class StyleEditError extends Error {
   readonly code: StyleEditErrorCode;
   readonly lineNumber: number | undefined;
+  readonly property: AssProperty | undefined;
 
-  constructor(code: StyleEditErrorCode, message: string, lineNumber?: number) {
+  constructor(
+    code: StyleEditErrorCode,
+    message: string,
+    lineNumber?: number,
+    property?: AssProperty
+  ) {
     super(lineNumber === undefined ? message : `Line ${lineNumber}: ${message}`);
     this.name = "StyleEditError";
     this.code = code;
     this.lineNumber = lineNumber;
+    this.property = property;
   }
 }
 
@@ -117,8 +142,6 @@ interface ParsedStyleRow {
   bodyEnd: number;
   prefix: string;
   fields: string[];
-  fontFamilyIndex: number | null;
-  fontSizeIndex: number | null;
 }
 
 interface ProjectedStyleRow {
@@ -127,6 +150,7 @@ interface ProjectedStyleRow {
 }
 
 interface ParsedDocument {
+  section: StyleSectionKind;
   content: string;
   rows: ParsedStyleRow[];
   format: string[];
@@ -338,7 +362,7 @@ function assertSafeSemanticField(
   }
 }
 
-function validateOperations(operations: StyleEditOperations): void {
+function validateQuickOperations(operations: StyleEditOperations): void {
   if (!operations.fontFamily?.enabled && !operations.fontSize?.enabled) {
     throw new StyleEditError("invalid-operation", "Enable at least one style-edit operation");
   }
@@ -487,13 +511,47 @@ function parseStyleRow(
     bodyEnd: line.bodyEnd,
     prefix: semanticLine(line).slice(0, prefixLength),
     fields,
-    fontFamilyIndex,
-    fontSizeIndex,
   };
 }
 
+function resolveAppearance(parsed: ParsedDocument, operations: StyleEditOperations) {
+  const appearance = operations.appearance;
+  if (!appearance) {
+    validateQuickOperations(operations);
+    return [];
+  }
+  if (operations.fontFamily || operations.fontSize || !validSelection(appearance.fields)) {
+    throw new StyleEditError(
+      "invalid-operation",
+      "Choose one or more distinct ASS properties without quick edits"
+    );
+  }
+  const style = parseAssStyle(appearance.line);
+  if (style.error !== null) {
+    throw new StyleEditError("invalid-operation", "Invalid ASS style definition");
+  }
+  if (parsed.section !== "ass-v4-plus") {
+    throw new StyleEditError(
+      "legacy-style",
+      "Advanced editing requires [V4+ Styles]. Use quick edits for SSA."
+    );
+  }
+  return appearance.fields.map((field) => {
+    const index = parsed.format.indexOf(field.toLowerCase());
+    if (index < 0) {
+      throw new StyleEditError(
+        "missing-property",
+        `Missing selected column: ${field}`,
+        parsed.formatLineNumber,
+        field
+      );
+    }
+    return { field, index, after: style.values[ASS_COLUMNS.indexOf(field)]! };
+  });
+}
+
 function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): ProjectedStyleRow[] {
-  validateOperations(operations);
+  const targets = resolveAppearance(parsed, operations);
   const format = parsed.format;
   if (operations.fontFamily?.enabled && !format.includes("fontname")) {
     throw new StyleEditError(
@@ -513,7 +571,23 @@ function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): P
   return parsed.rows.map((row) => {
     let fontFamilyAfter = row.fontFamilyBefore;
     let fontSizeAfter = row.fontSizeBefore;
-    const changes: StyleEditChangeKind[] = [];
+    const fieldChanges: StyleFieldChange[] = [];
+    for (const { field, index, after } of targets) {
+      const raw = row.fields[index]!;
+      assertRawStyleFieldSafe(raw, field, row.lineNumber);
+      const before = raw.trim();
+      if (before.length > 256) {
+        throw new StyleEditError(
+          "invalid-style-row",
+          `Existing ${field} is too long to preview`,
+          row.lineNumber
+        );
+      }
+      if (before === after) continue;
+      fieldChanges.push({ field, before, after });
+      if (field === "Fontname") fontFamilyAfter = after;
+      if (field === "Fontsize") fontSizeAfter = after;
+    }
     const familyOperation = operations.fontFamily;
     if (familyOperation?.enabled && row.fontFamilyBefore !== null) {
       const matchesFilter =
@@ -522,7 +596,11 @@ function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): P
           normalizeFamilyForMatch(familyOperation.sourceFamily);
       if (matchesFilter && row.fontFamilyBefore !== familyOperation.targetFamily) {
         fontFamilyAfter = familyOperation.targetFamily;
-        changes.push("fontFamily");
+        fieldChanges.push({
+          field: "Fontname",
+          before: row.fontFamilyBefore,
+          after: fontFamilyAfter,
+        });
       }
     }
 
@@ -531,7 +609,7 @@ function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): P
       const beforeNumber = parseFiniteNumberText(row.fontSizeBefore);
       if (beforeNumber === null || beforeNumber !== sizeOperation.targetSize) {
         fontSizeAfter = formatTargetSize(sizeOperation.targetSize);
-        changes.push("fontSize");
+        fieldChanges.push({ field: "Fontsize", before: row.fontSizeBefore, after: fontSizeAfter });
       }
     }
 
@@ -546,8 +624,11 @@ function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): P
         fontFamilyAfter,
         fontSizeBefore: row.fontSizeBefore,
         fontSizeAfter,
-        changes,
-        willChange: changes.length > 0,
+        fieldChanges,
+        changes: fieldChanges.map(({ field }) =>
+          field === "Fontname" ? "fontFamily" : field === "Fontsize" ? "fontSize" : field
+        ),
+        willChange: fieldChanges.length > 0,
       },
     };
   });
@@ -570,7 +651,7 @@ function parseDocument(content: string): ParsedDocument {
   const lines = splitPhysicalLines(content);
   const rows: ParsedStyleRow[] = [];
   let activeStyleSection: ActiveStyleSection | null = null;
-  let styleSectionFound = false;
+  let styleSectionFound: StyleSectionKind | null = null;
   let documentFormat: string[] | null = null;
   let documentFormatLineNumber: number | null = null;
 
@@ -596,7 +677,7 @@ function parseDocument(content: string): ParsedDocument {
             line.lineNumber
           );
         }
-        styleSectionFound = true;
+        styleSectionFound = nextSection;
         activeStyleSection = {
           kind: nextSection,
           format: null,
@@ -648,6 +729,7 @@ function parseDocument(content: string): ParsedDocument {
 
   return {
     content,
+    section: styleSectionFound,
     rows,
     format: documentFormat!,
     formatLineNumber: documentFormatLineNumber!,
@@ -729,6 +811,7 @@ function applyParsedStyleEdit(
   const projected = projectRows(parsed, operations);
   const plan = buildPlan(projected);
   const selected = selectedIdSet(selectedRowIds, plan);
+  const indices = new Map(parsed.format.map((column, index) => [column, index]));
   const replacements: Array<{ start: number; end: number; body: string }> = [];
   const appliedRowIds: string[] = [];
   let changedFieldCount = 0;
@@ -736,18 +819,9 @@ function applyParsedStyleEdit(
   for (const row of projected) {
     if (!row.publicRow.willChange || !selected.has(row.publicRow.id)) continue;
     const fields = row.source.fields.slice();
-    if (row.publicRow.changes.includes("fontFamily") && row.source.fontFamilyIndex !== null) {
-      fields[row.source.fontFamilyIndex] = replaceFieldValue(
-        fields[row.source.fontFamilyIndex]!,
-        row.publicRow.fontFamilyAfter!
-      );
-      changedFieldCount += 1;
-    }
-    if (row.publicRow.changes.includes("fontSize") && row.source.fontSizeIndex !== null) {
-      fields[row.source.fontSizeIndex] = replaceFieldValue(
-        fields[row.source.fontSizeIndex]!,
-        row.publicRow.fontSizeAfter!
-      );
+    for (const { field, after } of row.publicRow.fieldChanges) {
+      const index = indices.get(field.toLowerCase())!;
+      fields[index] = replaceFieldValue(fields[index]!, after);
       changedFieldCount += 1;
     }
     replacements.push({

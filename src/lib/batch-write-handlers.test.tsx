@@ -10,6 +10,9 @@ import FontSourceModal from "../features/font-embed/FontSourceModal";
 import BatchRename from "../features/batch-rename/BatchRename";
 import { SubtitleEncodingControls } from "./SubtitleEncodingControls";
 import StyleEdit from "../features/style-edit/StyleEdit";
+import { AdvancedStyle } from "../features/style-edit/AdvancedStyle";
+import { PreviewTable } from "./PreviewTable";
+import { EXAMPLE_STYLE } from "../features/style-edit/ass-style";
 import type { Status, StatusTab } from "./StatusContext";
 import {
   useFileContext,
@@ -1163,7 +1166,9 @@ describe("Style Edit write preparation", () => {
   function renderStyle() {
     state.cursor = 0;
     state.effects = [];
-    return elements(StyleEdit());
+    const tree = elements(StyleEdit());
+    const preview = tree.find((entry) => entry.type === PreviewTable);
+    return [...tree, ...elements(preview?.props.title)];
   }
 
   function labeled(label: string) {
@@ -1192,6 +1197,58 @@ describe("Style Edit write preparation", () => {
     for (const effect of state.effects) effect();
     expect(labeled("btn_write_style_edits").disabled).toBe(false);
   }
+
+  it("previews and writes only checked ASS properties without leaking quick edits", async () => {
+    const input = assSubtitle.replace("Bold, Italic", "Outline, Italic");
+    state.files.set(source(), input);
+    renderStyle();
+    await state.onDrop!([source()]);
+    renderStyle().find((entry) => entry.type === "input" && entry.props.type === "checkbox")!.props
+      .onChange!({ target: { checked: true } });
+    renderStyle().find((entry) => entry.props.id === "style-target-family")!.props.onChange!({
+      target: { value: "Quick only" },
+    });
+    labeled("style_advanced").onClick!();
+    const controls = () =>
+      renderStyle().find((entry) => entry.type === AdvancedStyle)!
+        .props as unknown as ComponentProps<typeof AdvancedStyle>;
+    controls().onChange({ line: "Style: invalid", fields: ["Outline"] });
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    controls().onChange({ line: EXAMPLE_STYLE, fields: ["Outline"] });
+    renderStyle();
+    for (const effect of state.effects) effect();
+    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.attempts).toEqual([{ path: output(), overwrite: false }]);
+    expect(state.files.get(output())).toBe(input.replace("Fixture,20,0,0", "Fixture,20,2,0"));
+    expect(state.files.get(source())).toBe(input);
+  });
+
+  it("keeps excluded rows unchecked across matching and incompatible previews", async () => {
+    state.files.set(source(), assSubtitle.replace("Bold, Italic", "Outline, Italic"));
+    renderStyle();
+    await state.onDrop!([source()]);
+    labeled("style_advanced").onClick!();
+    function setWidth(value: string, field: "Outline" | "Shadow" = "Outline") {
+      const props = renderStyle().find((entry) => entry.type === AdvancedStyle)!
+        .props as unknown as ComponentProps<typeof AdvancedStyle>;
+      const line = EXAMPLE_STYLE.split(",").with(16, value).join(",");
+      props.onChange({ line, fields: [field] });
+      renderStyle();
+      for (const effect of state.effects) effect();
+    }
+    setWidth("3");
+    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    labeled("style_clear_selection").onClick!();
+    setWidth("0");
+    setWidth("4");
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    setWidth("4", "Shadow");
+    setWidth("4");
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    labeled("style_select_all").onClick!();
+    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+  });
 
   it("blocks a stale write callback while rebuilding the style preview", async () => {
     await prepareStyle();

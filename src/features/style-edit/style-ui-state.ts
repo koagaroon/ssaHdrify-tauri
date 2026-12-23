@@ -23,13 +23,12 @@ export function filterAndDedupeStyleEditPaths(paths: readonly string[]): string[
 }
 
 export function reconcileStyleSelection(
-  selected: ReadonlySet<string>,
-  previousChangeable: ReadonlySet<string>,
+  excluded: ReadonlySet<string>,
   nextChangeable: ReadonlySet<string>
 ): Set<string> {
   const next = new Set<string>();
   for (const key of nextChangeable) {
-    if (!previousChangeable.has(key) || selected.has(key)) next.add(key);
+    if (!excluded.has(key)) next.add(key);
   }
   return next;
 }

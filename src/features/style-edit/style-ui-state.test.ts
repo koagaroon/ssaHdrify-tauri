@@ -22,13 +22,14 @@ describe("Style Edit UI state", () => {
   });
 
   it("selects new changeable rows without restoring a manual deselection", () => {
-    expect(
-      reconcileStyleSelection(
-        new Set(["kept"]),
-        new Set(["kept", "cleared"]),
-        new Set(["kept", "cleared", "new"])
-      )
-    ).toEqual(new Set(["kept", "new"]));
+    const excluded = new Set(["cleared"]);
+    expect(reconcileStyleSelection(excluded, new Set(["kept", "cleared"]))).toEqual(
+      new Set(["kept"])
+    );
+    expect(reconcileStyleSelection(excluded, new Set())).toEqual(new Set());
+    expect(reconcileStyleSelection(excluded, new Set(["kept", "cleared", "new"]))).toEqual(
+      new Set(["kept", "new"])
+    );
   });
   it("requires at least one independently enabled operation", () => {
     const result = validateStyleEditOperations({
