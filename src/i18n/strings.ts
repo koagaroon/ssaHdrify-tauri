@@ -11,6 +11,16 @@ export type Lang = (typeof LANGS)[number];
 type StringEntry = Record<Lang, string>;
 
 export const strings = {
+  appearance_scale: { en: "Interface scale", zh: "界面缩放" },
+  scale_decrease: { en: "Zoom out", zh: "缩小界面" },
+  scale_increase: { en: "Zoom in", zh: "放大界面" },
+  scale_reset: { en: "Reset to 100%", zh: "恢复到 100%" },
+  shortcut_open: { en: "Select files", zh: "选择文件" },
+  shortcut_tab: { en: "Switch tabs", zh: "切换选项卡" },
+  shortcut_wheel: {
+    en: "Focus a dropdown and scroll over it to change the selection.",
+    zh: "下拉框获得焦点后，将鼠标移到框上，滚动滚轮即可切换选项。",
+  },
   // ── App Shell ───────────────────────────────────────────
   app_title: { en: "SSA HDRify", zh: "SSA HDRify" },
   app_tagline: { en: "HDR subtitle toolkit", zh: "HDR 字幕工具箱" },
@@ -1163,6 +1173,55 @@ export const strings = {
     en: "Dialogue and inline overrides such as \\fn and \\fs stay unchanged.",
     zh: "不更改对白和行内覆盖标签（如 \\fn 和 \\fs）。",
   },
+  style_by_name: { en: "Select by style name", zh: "按样式名选择" },
+  style_by_name_hint: {
+    en: "Check a name across all files, or use Only to start with just that name.",
+    zh: "勾选可选中所有文件中的同名样式，点击「只选」可取消其他样式。",
+  },
+  style_group_count: { en: "Files {0} · Rows {1}", zh: "{0} 个文件 · {1} 行" },
+  style_group_check: {
+    en: "Select {0} across {1} file(s), {2} row(s)",
+    zh: "选择 {1} 个文件中的 {0}，共 {2} 行",
+  },
+  style_only: { en: "Only", zh: "只选" },
+  style_only_name: { en: "Select only {0}", zh: "只选 {0}" },
+  style_apply: { en: "Apply changes ({0})", zh: "应用修改（{0}）" },
+  style_undo: { en: "Undo", zh: "撤销" },
+  style_stage_hint: {
+    en: "Apply changes first. Only Write saves files.",
+    zh: "先应用修改，可多次应用不同预设。点击「写入」才会保存文件。",
+  },
+  style_staged: {
+    en: "Applied · Rows {0} · Files {1}",
+    zh: "待写入 · {1} 个文件，共 {0} 行样式",
+  },
+  style_staged_note: {
+    en: "Apply more edits or write this list. To change files or input encoding, first write, undo, or discard these edits.",
+    zh: "可继续应用修改，或写入以上内容。如需更换输入文件或编码，请先写入、撤销或放弃这些修改。",
+  },
+  style_unapplied: {
+    en: "Apply or clear the new selection before writing.",
+    zh: "请先应用本次修改或清除勾选。",
+  },
+  style_discard: { en: "Discard all", zh: "放弃全部修改" },
+  style_confirm_discard: {
+    en: "Discard edits to {0} style row(s) in {1} file(s)? No files will be written. This cannot be undone.",
+    zh: "放弃 {1} 个文件中 {0} 行样式的待写入修改？此操作不可撤销，不会写入文件。",
+  },
+  style_replace: { en: "Replace originals", zh: "覆盖源文件" },
+  style_backup_note: {
+    en: "Before replacing each source, save its original bytes next to it with .bak appended. Existing backups are never replaced.",
+    zh: "覆盖前会在每个源文件旁备份原始内容，文件名末尾加 .bak。不会覆盖已有备份。",
+  },
+  style_confirm_replace: {
+    en: "Replace these {0} original file(s)? Each original is backed up first with .bak appended. To restore, keep the edited file separately and remove .bak from the backup name. Stopping will not undo earlier writes.",
+    zh: "确定覆盖以下 {0} 个源文件？每个文件都会先备份，文件名末尾加 .bak。如需恢复，请先移走修改后的文件，再将备份文件名末尾的 .bak 去掉。中途取消不会撤销已写入的文件。",
+  },
+  style_backups_exist: {
+    en: "{0} backup file(s) already exist. Nothing was written. Keep those backups somewhere safe before retrying, or save new copies.",
+    zh: "已有 {0} 个同名备份，未写入任何文件。请先将已有备份移到安全位置后重试，或取消覆盖源文件。",
+  },
+  style_backup_created: { en: "Original saved as {0}", zh: "原文件已备份为 {0}" },
   style_output_note: {
     en: "Outputs are new sibling files named .styled.ass / .styled.ssa. Existing outputs are never overwritten.",
     zh: "输出为源文件旁的新 .styled.ass / .styled.ssa 文件；绝不覆盖已有输出。",

@@ -59,10 +59,12 @@ use crate::encoding::{
     MAX_TEXT_SIZE,
 };
 use crate::util::{is_reparse_point, validate_ipc_path, validate_output_path};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+
+mod style_replace;
 
 const ALLOWED_RENAME_SIDECAR_EXTENSIONS: &[&str] = &["sup"];
 
@@ -647,7 +649,11 @@ pub fn safe_output_path_exists_inner(
 ) -> Result<bool, String> {
     validate_output_path(path, "Output")?;
     let path_ref = Path::new(path);
-    check_output_probe_extension(path_ref, "Output")?;
+    // Only the existence probe accepts a backup suffix. It grants no
+    // permission to read, copy, rename or write arbitrary .bak files.
+    if !style_replace::is_backup_path(path_ref) {
+        check_output_probe_extension(path_ref, "Output")?;
+    }
     check_scope_allows(&is_allowed, path_ref, "Output")?;
     check_scope_allows_resolved(&is_allowed, path_ref, "Output")?;
 
@@ -665,6 +671,15 @@ pub fn safe_output_path_exists_inner(
 pub fn safe_find_selected_input_conflicts_inner(
     input_paths: &[String],
     output_paths: &[String],
+    is_allowed: impl Fn(&Path) -> bool,
+) -> Result<Vec<String>, String> {
+    find_input_conflicts(input_paths, output_paths, false, is_allowed)
+}
+
+fn find_input_conflicts(
+    input_paths: &[String],
+    output_paths: &[String],
+    replacing_style_sources: bool,
     is_allowed: impl Fn(&Path) -> bool,
 ) -> Result<Vec<String>, String> {
     let limit = crate::dropzone::MAX_RESULT_FILES;
@@ -707,30 +722,51 @@ pub fn safe_find_selected_input_conflicts_inner(
         selected.insert(canonical);
     }
 
-    let mut conflicts = Vec::new();
+    let mut conflicts = HashSet::new();
+    let mut replacements = HashMap::new();
     let mut visited_outputs = HashSet::new();
     for output in output_paths {
         if !visited_outputs.insert(output) {
+            if replacing_style_sources {
+                conflicts.insert(output);
+            }
             continue;
         }
         validate_output_path(output, "Output")?;
         let path = Path::new(output);
-        check_output_probe_extension(path, "Output")?;
+        if replacing_style_sources {
+            check_ass_style_extension(path, "Source")?;
+        } else {
+            check_output_probe_extension(path, "Output")?;
+        }
         check_scope_allows(&is_allowed, path, "Output")?;
         match path.canonicalize() {
             Ok(canonical) => {
                 check_scope_allows(&is_allowed, &canonical, "Output")?;
                 if selected.contains(&canonical) {
-                    conflicts.push(output.clone());
+                    conflicts.insert(output);
+                } else if replacing_style_sources {
+                    // Each destination is itself a loaded source. Block both
+                    // rows when different paths point to the same subtitle.
+                    if let Some(previous) = replacements.insert(canonical, output) {
+                        conflicts.insert(previous);
+                        conflicts.insert(output);
+                    }
                 }
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(error)
+                if !replacing_style_sources && error.kind() == std::io::ErrorKind::NotFound =>
+            {
                 check_scope_allows_resolved(&is_allowed, path, "Output")?;
             }
             Err(error) => return Err(format!("Failed to resolve output path: {error}")),
         }
     }
-    Ok(conflicts)
+    Ok(output_paths
+        .iter()
+        .filter(|output| conflicts.remove(*output))
+        .cloned()
+        .collect())
 }
 
 pub fn safe_write_text_file_inner(
@@ -809,6 +845,26 @@ pub fn write_style_edit_with_encoding(
     options: &StyleEncodingOptions,
     is_allowed: impl Fn(&Path) -> bool,
 ) -> Result<(), String> {
+    write_style_edit(
+        source_path,
+        expected_revision,
+        output_path,
+        content,
+        options,
+        false,
+        is_allowed,
+    )
+}
+
+fn write_style_edit(
+    source_path: &str,
+    expected_revision: &str,
+    output_path: &str,
+    content: &str,
+    options: &StyleEncodingOptions,
+    replace_source: bool,
+    is_allowed: impl Fn(&Path) -> bool,
+) -> Result<(), String> {
     if expected_revision.len() != 64
         || !expected_revision
             .bytes()
@@ -826,12 +882,20 @@ pub fn write_style_edit_with_encoding(
     if source_ext != output_ext {
         return Err("Style-edit output must preserve the source .ass/.ssa extension".to_string());
     }
-    if source_ref == output_ref {
-        return Err("Style-edit output must not be the source file".to_string());
+    if replace_source {
+        if source_path != output_path || !source_ref.is_absolute() {
+            return Err(
+                "Replacement requires the exact absolute source path as output".to_string(),
+            );
+        }
+        reject_reparse_source(source_ref, "replace")?;
+    } else {
+        if source_ref == output_ref {
+            return Err("Style-edit output must not be the source file".to_string());
+        }
+        // Catch case-only or separator/spelling aliases before exclusive creation.
+        reject_same_canonical_path(source_ref, output_ref)?;
     }
-    // Catch case-only or separator/spelling aliases while the source still
-    // exists. The later exclusive create-new open remains the race-time gate.
-    reject_same_canonical_path(source_ref, output_ref)?;
 
     let source_parent = source_ref
         .parent()
@@ -864,6 +928,11 @@ pub fn write_style_edit_with_encoding(
     }
 
     let bytes = options.encode(content, &source.encoding_id, source.had_bom)?;
+    let original_len = source.source_byte_length;
+    drop(source);
+    let original = replace_source
+        .then(|| style_replace::lock_original(source_ref))
+        .transpose()?;
     let final_revision = read_subtitle_source_revision_inner(source_path, &is_allowed)?;
     if final_revision != expected_revision.to_ascii_lowercase() {
         return Err(
@@ -889,8 +958,16 @@ pub fn write_style_edit_with_encoding(
     }
     check_scope_allows(&is_allowed, output_ref, "Output")?;
     check_scope_allows_resolved(&is_allowed, output_ref, "Output")?;
-    // No overwrite path exists for this command. create_new is the
-    // authoritative collision/race gate even when preview saw no output.
+    if let Some(original) = original {
+        return style_replace::replace(
+            original,
+            original_len,
+            source_path,
+            &source_parent,
+            &bytes,
+            &is_allowed,
+        );
+    }
     create_new_and_write_bytes_exclusive(output_ref, &bytes)
 }
 
@@ -1008,15 +1085,26 @@ fn windows_rename_path(path: &Path) -> std::io::Result<Vec<u16>> {
 }
 
 fn rename_without_overwrite(source: &Path, destination: &Path) -> std::io::Result<()> {
+    move_file_windows(source, destination, false)
+}
+
+fn move_file_windows(source: &Path, destination: &Path, replace: bool) -> std::io::Result<()> {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn MoveFileExW(existing: *const u16, new: *const u16, flags: u32) -> i32;
     }
     let source = windows_rename_path(source)?;
     let destination = windows_rename_path(destination)?;
-    // Both buffers are NUL-terminated and live through the call. Flags zero
-    // forbids replacement and cross-volume copy/delete fallback atomically.
-    if unsafe { MoveFileExW(source.as_ptr(), destination.as_ptr(), 0) } == 0 {
+    const MOVEFILE_REPLACE_EXISTING: u32 = 1;
+    const MOVEFILE_WRITE_THROUGH: u32 = 8;
+    let flags = if replace {
+        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
+    } else {
+        0
+    };
+    // Both buffers are NUL-terminated and live through the call. Neither mode
+    // permits a cross-volume copy/delete fallback. Zero forbids replacement.
+    if unsafe { MoveFileExW(source.as_ptr(), destination.as_ptr(), flags) } == 0 {
         Err(std::io::Error::last_os_error())
     } else {
         Ok(())
@@ -1086,8 +1174,7 @@ fn safe_rename_file_inner_with_rename(
 // and filesystem work here lets the CLI/tests reuse the same exact behavior.
 
 /// Check whether an output path already exists before a GUI overwrite
-/// preflight. This intentionally covers subtitle text outputs and
-/// rename-only sidecars, but not arbitrary files.
+/// preflight. Covers subtitle outputs, rename-only sidecars and style backups.
 pub fn safe_output_path_exists(app: tauri::AppHandle, path: String) -> Result<bool, String> {
     let scope = crate::fs_policy::app_fs_scope(&app)?;
     safe_output_path_exists_inner(&path, move |p| scope.is_allowed(p))
@@ -1096,11 +1183,15 @@ pub fn safe_find_selected_input_conflicts(
     app: tauri::AppHandle,
     input_paths: Vec<String>,
     output_paths: Vec<String>,
+    replacing_style_sources: bool,
 ) -> Result<Vec<String>, String> {
     let scope = crate::fs_policy::app_fs_scope(&app)?;
-    safe_find_selected_input_conflicts_inner(&input_paths, &output_paths, move |p| {
-        scope.is_allowed(p)
-    })
+    find_input_conflicts(
+        &input_paths,
+        &output_paths,
+        replacing_style_sources,
+        move |p| scope.is_allowed(p),
+    )
 }
 
 /// Write a text file safely. Layered defenses: scope deny enforcement,
@@ -1116,8 +1207,8 @@ pub fn safe_write_text_file(
     safe_write_text_file_inner(&path, &content, overwrite, move |p| scope.is_allowed(p))
 }
 
-/// Write a previewed style edit to a new sibling file. Existing outputs are
-/// never replaced; the exclusive create-new open is the final collision gate.
+/// The GUI can explicitly opt in to replacing the exact previewed source.
+/// All other writes, including the CLI, require a new sibling file.
 pub fn safe_write_style_edit_output(
     app: tauri::AppHandle,
     source_path: String,
@@ -1125,14 +1216,16 @@ pub fn safe_write_style_edit_output(
     output_path: String,
     content: String,
     encoding_options: Option<StyleEncodingOptions>,
+    replace_source: bool,
 ) -> Result<(), String> {
     let scope = crate::fs_policy::app_fs_scope(&app)?;
-    write_style_edit_with_encoding(
+    write_style_edit(
         &source_path,
         &expected_revision,
         &output_path,
         &content,
         &encoding_options.unwrap_or_default(),
+        replace_source,
         move |path| scope.is_allowed(path),
     )
 }
@@ -1323,12 +1416,39 @@ mod tests {
             allow_all,
         )
         .unwrap();
-        assert_eq!(conflicts, [output]);
+        let replacements = [output, selected_alias.to_string_lossy().into_owned()];
+        assert_eq!(conflicts, &replacements[..1]);
+        assert_eq!(
+            find_input_conflicts(&[], &replacements, true, allow_all).unwrap(),
+            replacements,
+        );
+        assert!(
+            safe_find_selected_input_conflicts_inner(&[], &replacements, allow_all)
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(
             fs::read_to_string(selected_alias).unwrap(),
             "selected original output"
         );
         assert_eq!(fs::read_to_string(source).unwrap(), "original subtitle");
+    }
+
+    #[test]
+    fn style_edit_replacement_preflight_blocks_only_duplicates_and_other_loaded_inputs() {
+        let dir = temp_dir("style_replace_conflicts");
+        let paths = ["same.ass", "shared.ass", "safe.ssa"].map(|name| {
+            let path = dir.join(name);
+            fs::write(&path, "source").unwrap();
+            path.to_string_lossy().into_owned()
+        });
+        let [same, shared, safe] = paths;
+        let inputs = [shared.clone()];
+        let outputs = [same.clone(), shared.clone(), safe, same.clone()];
+        assert_eq!(
+            find_input_conflicts(&inputs, &outputs, true, allow_all).unwrap(),
+            [same, shared]
+        );
     }
 
     #[test]
@@ -1641,6 +1761,177 @@ mod tests {
         crate::encoding::read_text_detect_encoding_inner(&path.to_string_lossy(), allow_all)
             .unwrap()
             .source_revision
+    }
+
+    fn replace_style(
+        source: &Path,
+        revision: &str,
+        is_allowed: impl Fn(&Path) -> bool,
+    ) -> Result<(), String> {
+        let path = source.to_string_lossy();
+        write_style_edit(
+            &path,
+            revision,
+            &path,
+            "new\r\n",
+            &StyleEncodingOptions::default(),
+            true,
+            is_allowed,
+        )
+    }
+
+    #[test]
+    fn style_edit_replaces_only_after_backing_up_exact_bytes() {
+        let dir = temp_dir("style_replace");
+        let source = dir.join("episode.ass");
+        let backup = dir.join("episode.ass.bak");
+        let original = b"\xff\xfeo\0l\0d\0\r\0\n\0";
+        fs::write(&source, original).unwrap();
+        let revision = read_revision(&source);
+        replace_style(&source, &revision, allow_all).unwrap();
+        assert_eq!(fs::read(&backup).unwrap(), original);
+        assert_eq!(fs::read(&source).unwrap(), b"\xff\xfen\0e\0w\0\r\0\n\0");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn style_edit_replacement_can_explicitly_choose_utf8_without_changing_backup() {
+        let dir = temp_dir("style_replace_utf8");
+        let source = dir.join("episode.ssa");
+        let original = b"caf\xe9\r\n";
+        fs::write(&source, original).unwrap();
+        let path = source.to_string_lossy();
+        write_style_edit(
+            &path,
+            &read_revision(&source),
+            &path,
+            "中文字幕\r\n",
+            &StyleEncodingOptions {
+                input_encoding: Some("windows-1252".to_string()),
+                utf8_output: true,
+            },
+            true,
+            allow_all,
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(&source).unwrap(), "中文字幕\r\n");
+        assert_eq!(fs::read(dir.join("episode.ssa.bak")).unwrap(), original);
+    }
+
+    #[test]
+    fn style_edit_backup_probe_is_limited_and_late_backup_is_never_overwritten() {
+        let dir = temp_dir("style_backup_collision");
+        let source = dir.join("episode.ASS");
+        let backup = dir.join("episode.ASS.bak");
+        fs::write(&source, "source").unwrap();
+        for name in ["episode.ASS.bak", "episode.ssa.bak"] {
+            assert!(
+                !safe_output_path_exists_inner(&dir.join(name).to_string_lossy(), allow_all)
+                    .unwrap()
+            );
+        }
+        for name in ["notes.txt.bak", "episode.srt.bak", "episode.bak"] {
+            assert!(
+                safe_output_path_exists_inner(&dir.join(name).to_string_lossy(), allow_all)
+                    .is_err()
+            );
+        }
+        let revision = read_revision(&source);
+        fs::write(&backup, "older backup").unwrap();
+        assert!(safe_output_path_exists_inner(&backup.to_string_lossy(), allow_all).unwrap());
+        let err = replace_style(&source, &revision, allow_all).unwrap_err();
+        assert!(err.contains("already exists"), "{err}");
+        assert_eq!(fs::read_to_string(&backup).unwrap(), "older backup");
+        assert_eq!(fs::read_to_string(&source).unwrap(), "source");
+    }
+
+    #[test]
+    fn style_edit_replacement_requires_exact_source_and_rejects_hard_links() {
+        let dir = temp_dir("style_replace_links");
+        let source = dir.join("episode.ass");
+        fs::write(&source, "source").unwrap();
+        let revision = read_revision(&source);
+        for name in ["EPISODE.ASS", "other.ass"] {
+            let err = write_style_edit(
+                &source.to_string_lossy(),
+                &revision,
+                &dir.join(name).to_string_lossy(),
+                "new",
+                &StyleEncodingOptions::default(),
+                true,
+                allow_all,
+            )
+            .unwrap_err();
+            assert!(err.contains("exact absolute source"), "{err}");
+        }
+        let alias = dir.join("alias.ass");
+        fs::hard_link(&source, &alias).unwrap();
+        let err = replace_style(&source, &revision, allow_all).unwrap_err();
+        assert!(err.contains("hard-linked"), "{err}");
+        assert_eq!(fs::read_to_string(&alias).unwrap(), "source");
+        assert_eq!(fs::read_to_string(&source).unwrap(), "source");
+        assert!(!dir.join("episode.ass.bak").exists());
+    }
+
+    #[test]
+    fn style_edit_replacement_refuses_stale_and_lossy_inputs_before_backup() {
+        let dir = temp_dir("style_replace_stale");
+        let source = dir.join("episode.ass");
+        fs::write(&source, "first").unwrap();
+        let revision = read_revision(&source);
+        fs::write(&source, "later").unwrap();
+        let err = replace_style(&source, &revision, allow_all).unwrap_err();
+        assert!(err.contains("changed after preview"), "{err}");
+        assert_eq!(fs::read_to_string(&source).unwrap(), "later");
+
+        let invalid = b"\xef\xbb\xbf\xff";
+        fs::write(&source, invalid).unwrap();
+        let err = replace_style(&source, &read_revision(&source), allow_all).unwrap_err();
+        assert!(err.contains("lossy"), "{err}");
+        assert_eq!(fs::read(&source).unwrap(), invalid);
+        assert!(!dir.join("episode.ass.bak").exists());
+    }
+
+    #[test]
+    fn style_edit_replacement_checks_scope_for_backup_and_staging_before_writes() {
+        let (dir, backup, resolved) = scope_alias_paths("style_replace_scope", "episode.ass.bak");
+        let source = dir.join("episode.ass");
+        fs::write(&source, "source").unwrap();
+        let revision = read_revision(&source);
+        for denied in [&backup, &resolved] {
+            let err = replace_style(&source, &revision, |path| path != denied).unwrap_err();
+            assert!(err.contains("scope"), "{err}");
+        }
+        let err = replace_style(&source, &revision, |path| {
+            path_extension_lower(path) != "tmp"
+        })
+        .unwrap_err();
+        assert!(err.contains("scope"), "{err}");
+        assert_eq!(fs::read_to_string(&source).unwrap(), "source");
+        assert!(!backup.exists());
+    }
+
+    #[test]
+    fn style_edit_replacement_preserves_source_and_backup_when_rename_is_blocked() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = temp_dir("style_replace_locked");
+        let source = dir.join("episode.ass");
+        fs::write(&source, "source").unwrap();
+        let revision = read_revision(&source);
+        // Another reader permits the backup but denies replacement.
+        let _reader = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&source)
+            .unwrap();
+        let err = replace_style(&source, &revision, allow_all).unwrap_err();
+        assert!(err.contains("Replacement failed"), "{err}");
+        assert!(err.contains("episode.ass.bak"), "{err}");
+        assert_eq!(fs::read_to_string(&source).unwrap(), "source");
+        assert_eq!(
+            fs::read_to_string(dir.join("episode.ass.bak")).unwrap(),
+            "source"
+        );
     }
 
     #[test]

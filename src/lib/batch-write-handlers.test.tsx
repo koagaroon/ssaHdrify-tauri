@@ -132,10 +132,14 @@ vi.mock("@tauri-apps/api/core", () => ({
       const destination = String(args.outputPath);
       const source = String(args.sourcePath);
       state.onWrite?.(destination);
-      state.attempts.push({ path: destination, overwrite: false });
+      state.attempts.push({ path: destination, overwrite: args.replaceSource === true });
       if (!state.files.has(source)) throw new Error("Missing input");
       if (args.expectedRevision !== `rev:${source}`) throw new Error("Source changed");
-      if (state.files.has(destination)) throw new Error("Destination already exists");
+      if (args.replaceSource === true) {
+        if (source !== destination || state.files.has(source + ".bak"))
+          throw new Error("Unsafe replacement");
+        state.files.set(source + ".bak", state.files.get(source)!);
+      } else if (state.files.has(destination)) throw new Error("Destination already exists");
       state.files.set(destination, String(args.content));
       return;
     }
@@ -1167,13 +1171,16 @@ describe("Style Edit write preparation", () => {
     state.cursor = 0;
     state.effects = [];
     const tree = elements(StyleEdit());
-    const preview = tree.find((entry) => entry.type === PreviewTable);
-    return [...tree, ...elements(preview?.props.title)];
+    const previews = tree.filter((entry) => entry.type === PreviewTable);
+    return [...tree, ...previews.flatMap((preview) => elements(preview.props.title))];
   }
 
   function labeled(label: string) {
     const match = renderStyle().find(
-      (entry) => entry.type === "button" && entry.props.children === label
+      (entry) =>
+        entry.type === "button" &&
+        (entry.props.children === label ||
+          (Array.isArray(entry.props.children) && entry.props.children.includes(label)))
     );
     expect(match, label).toBeDefined();
     return match!.props;
@@ -1195,7 +1202,21 @@ describe("Style Edit write preparation", () => {
     targetInput.props.onChange!({ target: { value: "Microsoft YaHei" } });
     renderStyle();
     for (const effect of state.effects) effect();
+    expect(labeled("style_apply").disabled).toBe(false);
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+  }
+
+  function applySelection() {
+    expect(labeled("style_apply").disabled).toBe(false);
+    labeled("style_apply").onClick!();
     expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    expect(labeled("style_apply").disabled).toBe(true);
+  }
+
+  function replaceOriginals() {
+    renderStyle().find((entry) => entry.props.id === "style-replace")!.props.onChange!({
+      target: { checked: true },
+    });
   }
 
   it("previews and writes only checked ASS properties without leaking quick edits", async () => {
@@ -1213,11 +1234,12 @@ describe("Style Edit write preparation", () => {
       renderStyle().find((entry) => entry.type === AdvancedStyle)!
         .props as unknown as ComponentProps<typeof AdvancedStyle>;
     controls().onChange({ line: "Style: invalid", fields: ["Outline"] });
-    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    expect(labeled("style_apply").disabled).toBe(true);
     controls().onChange({ line: EXAMPLE_STYLE, fields: ["Outline"] });
     renderStyle();
     for (const effect of state.effects) effect();
-    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    expect(labeled("style_apply").disabled).toBe(false);
+    applySelection();
     await labeled("btn_write_style_edits").onClick!();
     expect(state.attempts).toEqual([{ path: output(), overwrite: false }]);
     expect(state.files.get(output())).toBe(input.replace("Fixture,20,0,0", "Fixture,20,2,0"));
@@ -1238,21 +1260,23 @@ describe("Style Edit write preparation", () => {
       for (const effect of state.effects) effect();
     }
     setWidth("3");
-    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    expect(labeled("style_apply").disabled).toBe(false);
     labeled("style_clear_selection").onClick!();
     setWidth("0");
     setWidth("4");
-    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    expect(labeled("style_apply").disabled).toBe(true);
     setWidth("4", "Shadow");
     setWidth("4");
-    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    expect(labeled("style_apply").disabled).toBe(true);
     labeled("style_select_all").onClick!();
-    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    expect(labeled("style_apply").disabled).toBe(false);
   });
 
   it("blocks a stale write callback while rebuilding the style preview", async () => {
     await prepareStyle();
+    applySelection();
     const staleWrite = labeled("btn_write_style_edits").onClick!;
+    labeled("style_undo").onClick!();
     let finish!: () => void;
     state.readProbe = () =>
       new Promise<void>((resolveRead) => {
@@ -1271,7 +1295,7 @@ describe("Style Edit write preparation", () => {
     state.readMetadata = { lossy: true };
     await encodingControls(renderStyle()).onChange("UTF-8");
     expect(state.lastReadEncoding).toBe("UTF-8");
-    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    expect(labeled("style_apply").disabled).toBe(true);
     expect(state.styleFiles?.filePaths).toEqual([source()]);
     expect(state.attempts).toEqual([]);
   });
@@ -1283,6 +1307,7 @@ describe("Style Edit write preparation", () => {
     encodingControls(renderStyle()).onUtf8OutputChange!(true);
     renderStyle();
     for (const effect of state.effects) effect();
+    applySelection();
     await labeled("btn_write_style_edits").onClick!();
     expect(state.lastWriteOptions).toEqual({ inputEncoding: "GBK", utf8Output: true });
     expect(state.attempts).toEqual([{ path: output(), overwrite: false }]);
@@ -1290,6 +1315,7 @@ describe("Style Edit write preparation", () => {
 
   it("writes a .styled.ass sibling exclusively and preserves the source", async () => {
     await prepareStyle();
+    applySelection();
     await labeled("btn_write_style_edits").onClick!();
     expect(state.attempts).toEqual([{ path: output(), overwrite: false }]);
     expect(state.files.get(output())).toContain("Microsoft YaHei");
@@ -1301,6 +1327,7 @@ describe("Style Edit write preparation", () => {
   it("refuses to write when a .styled output already exists without prompting to overwrite", async () => {
     await prepareStyle();
     state.files.set(output(), "existing styled file");
+    applySelection();
     await labeled("btn_write_style_edits").onClick!();
     expect(state.attempts).toEqual([]);
     expect(state.ask).not.toHaveBeenCalled();
@@ -1315,6 +1342,7 @@ describe("Style Edit write preparation", () => {
       const loadedOther = alias ? inputPath(`fonts-alias/${outName}`) : output();
       if (alias) state.aliases.set(output(), loadedOther);
       state.fontsFiles = { filePaths: [loadedOther], fileNames: [outName], firstFileContent: "" };
+      applySelection();
       await labeled("btn_write_style_edits").onClick!();
       expect(state.attempts).toEqual([]);
       expect(state.translations.some((item) => item.key === "msg_style_input_conflict")).toBe(true);
@@ -1332,6 +1360,7 @@ describe("Style Edit write preparation", () => {
         })
     );
     const pendingPick = labeled("btn_select_files").onClick!();
+    applySelection();
     await labeled("btn_write_style_edits").onClick!();
     finishPick([inputPath("late.ass")]);
     await pendingPick;
@@ -1346,6 +1375,7 @@ describe("Style Edit write preparation", () => {
       new Promise<string[]>((resolveProbe) => {
         finishProbe = () => resolveProbe([]);
       });
+    applySelection();
     const pending = labeled("btn_write_style_edits").onClick!();
     expect(
       renderStyle().find((entry) => entry.props.title === "btn_clear_file")?.props.disabled
@@ -1355,5 +1385,184 @@ describe("Style Edit write preparation", () => {
     await pending;
     expect(state.attempts).toEqual([]);
     expect(labeled("btn_write_style_edits").disabled).toBe(false);
+  });
+
+  it("applies two different presets across 24 bilingual episodes, with one write per episode", async () => {
+    const paths = Array.from({ length: 24 }, (_, i) => source(i + 1));
+    const input = assSubtitle
+      .replace(
+        "Style: Default,Fixture,20,0,0",
+        ["OP", "中文", "English", "ED", "english"]
+          .map((name) => `Style: ${name},Fixture,20,0,0`)
+          .join("\n")
+      )
+      .replace("Default,Hello", "中文,{\\fnFixture}Hello");
+    for (const path of paths) state.files.set(path, input);
+    renderStyle();
+    await state.onDrop!(paths);
+    const only = (index: number) =>
+      renderStyle().filter(
+        (entry) => entry.type === "button" && entry.props.children === "style_only"
+      )[index]!.props.onClick!();
+    only(1);
+    labeled("style_advanced").onClick!();
+    const preset = (family: string) => {
+      const controls = renderStyle().find((entry) => entry.type === AdvancedStyle)!
+        .props as unknown as ComponentProps<typeof AdvancedStyle>;
+      controls.onChange({
+        line: EXAMPLE_STYLE.split(",").with(1, family).join(","),
+        fields: ["Fontname"],
+      });
+    };
+    preset("Chinese face");
+    applySelection();
+    expect(encodingControls(renderStyle()).inputLocked).toBe(true);
+    expect(encodingControls(renderStyle()).disabled).toBe(false);
+    preset("English face");
+    only(2);
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    applySelection();
+    expect(state.attempts).toEqual([]);
+    const review = renderStyle().filter((entry) => entry.type === PreviewTable)[1]!.props as {
+      rows: unknown[];
+    };
+    expect(review.rows).toHaveLength(48);
+    labeled("style_undo").onClick!();
+    const afterUndo = renderStyle().filter((entry) => entry.type === PreviewTable)[1]!.props as {
+      rows: unknown[];
+    };
+    expect(afterUndo.rows).toHaveLength(24);
+    only(2);
+    applySelection();
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.attempts).toHaveLength(24);
+    for (let i = 1; i <= 24; i++) {
+      expect(state.files.get(source(i))).toBe(input);
+      expect(state.files.get(output(i))).toBe(
+        input
+          .replace("中文,Fixture", "中文,Chinese face")
+          .replace("English,Fixture", "English,English face")
+      );
+    }
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+  });
+
+  it("can uncheck and recheck all instances, and keeps edits until discard is confirmed", async () => {
+    await prepareStyle(2);
+    const group = () =>
+      renderStyle().find(
+        (entry) =>
+          entry.type === "input" &&
+          (entry.props as { "aria-label"?: string })["aria-label"] === "style_group_check"
+      )!.props;
+    group().onChange!({ target: { checked: false } });
+    expect(labeled("style_apply").disabled).toBe(true);
+    group().onChange!({ target: { checked: true } });
+    applySelection();
+    state.ask.mockResolvedValueOnce(false);
+    await labeled("style_discard").onClick!();
+    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    await labeled("style_discard").onClick!();
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    expect(labeled("style_undo").disabled).toBe(true);
+    expect(state.attempts).toEqual([]);
+  });
+
+  it("blocks writing earlier edits while a newly selected group has an invalid preset", async () => {
+    await prepareStyle();
+    applySelection();
+    labeled("style_select_all").onClick!();
+    labeled("style_advanced").onClick!();
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.attempts).toEqual([]);
+    labeled("style_clear_selection").onClick!();
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.get(output())).toContain("Microsoft YaHei");
+  });
+
+  it("keeps only the last 20 undo steps without dropping earlier applied edits", async () => {
+    await prepareStyle();
+    applySelection();
+    for (let i = 0; i < 20; i++) {
+      renderStyle().find((entry) => entry.props.id === "style-target-family")!.props.onChange!({
+        target: { value: `Font ${i}` },
+      });
+      labeled("style_select_all").onClick!();
+      applySelection();
+    }
+    for (let i = 0; i < 20; i++) {
+      expect(labeled("style_undo").disabled).toBe(false);
+      labeled("style_undo").onClick!();
+    }
+    expect(labeled("style_undo").disabled).toBe(true);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.get(output())).toBe(assSubtitle.replace("Fixture", "Microsoft YaHei"));
+  });
+
+  it("refuses the entire replacement batch before confirmation when even one backup exists", async () => {
+    await prepareStyle(2);
+    applySelection();
+    replaceOriginals();
+    state.files.set(source(2) + ".bak", "older backup");
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.ask).not.toHaveBeenCalled();
+    expect(state.attempts).toEqual([]);
+    expect(state.files.get(source(2) + ".bak")).toBe("older backup");
+  });
+
+  it("protects another tab's alias of a replacement target before confirming", async () => {
+    await prepareStyle();
+    applySelection();
+    replaceOriginals();
+    const alias = inputPath("alias/input.ass");
+    state.aliases.set(alias, source());
+    state.fontsFiles = { filePaths: [alias], fileNames: ["input.ass"], firstFileContent: "" };
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.ask).not.toHaveBeenCalled();
+    expect(state.attempts).toEqual([]);
+    expect(state.translations.some((item) => item.key === "msg_style_input_conflict")).toBe(true);
+  });
+
+  it("requires confirmation to replace, saves originals, then drops stale revisions", async () => {
+    await prepareStyle(2);
+    applySelection();
+    replaceOriginals();
+    state.ask.mockResolvedValueOnce(false);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.ask).toHaveBeenCalledWith(
+      expect.stringContaining(source(2)),
+      expect.objectContaining({ action: "overwrite" })
+    );
+    expect(state.attempts).toEqual([]);
+    expect(state.files.has(source() + ".bak")).toBe(false);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.ask).toHaveBeenCalledTimes(2);
+    expect(state.files.get(source() + ".bak")).toBe(assSubtitle);
+    expect(state.files.get(source(2))).toContain("Microsoft YaHei");
+    expect(state.styleFiles).toBeNull();
+    expect(labeled("style_undo").disabled).toBe(true);
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+  });
+
+  it("retries only unfinished replacements if a backup appears after confirmation", async () => {
+    await prepareStyle(2);
+    applySelection();
+    replaceOriginals();
+    state.ask.mockImplementationOnce(async () => {
+      state.files.set(source(2) + ".bak", "another backup");
+      return true;
+    });
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.styleFiles?.filePaths).toEqual([source(2)]);
+    expect(state.files.get(source(2))).toBe(assSubtitle);
+    expect(state.files.get(source(2) + ".bak")).toBe("another backup");
+    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    renderStyle().find((entry) => entry.props.id === "style-replace")!.props.onChange!({
+      target: { checked: false },
+    });
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.get(output(2))).toContain("Microsoft YaHei");
+    expect(state.files.has(output())).toBe(false);
   });
 });

@@ -1,7 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
 import { useClickOutside } from "../lib/useClickOutside";
-import { useTheme, type ThemeMode, type ThemePalette } from "./useTheme";
+import {
+  DEFAULT_SCALE,
+  MAX_SCALE,
+  MIN_SCALE,
+  SCALE_STEP,
+  useTheme,
+  type ThemeMode,
+  type ThemePalette,
+} from "./useTheme";
 
 const MODE_LABELS: Record<ThemeMode, string> = {
   auto: "theme_auto",
@@ -14,7 +22,7 @@ const PALETTE_LABELS: Record<ThemePalette, string> = {
 };
 
 export default function AppearanceMenu() {
-  const { mode, appearance, palette, setMode, setPalette } = useTheme();
+  const { mode, appearance, palette, scale, setMode, setPalette, setScale } = useTheme();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -22,17 +30,27 @@ export default function AppearanceMenu() {
   const menuId = useId();
   useClickOutside(open, containerRef, () => setOpen(false));
   useEffect(() => {
-    if (open) containerRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+    if (open)
+      containerRef.current
+        ?.querySelector<HTMLButtonElement>(".scale-options button:enabled")
+        ?.focus();
   }, [open]);
 
   return (
-    <div ref={containerRef} style={{ position: "relative" }}>
+    <div
+      ref={containerRef}
+      style={{ position: "relative" }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"
         className="icon-btn"
         onClick={() => setOpen(!open)}
-        title={t("appearance_current", t(PALETTE_LABELS[palette]), t(MODE_LABELS[mode]))}
+        title={`${t("appearance_current", t(PALETTE_LABELS[palette]), t(MODE_LABELS[mode]))} · ${scale}%`}
         aria-label={t("appearance")}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -73,6 +91,43 @@ export default function AppearanceMenu() {
           }}
         >
           <fieldset className="appearance-section">
+            <legend className="appearance-label">{t("appearance_scale")}</legend>
+            <div className="scale-options">
+              <button
+                type="button"
+                aria-label={t("scale_decrease")}
+                title={t("scale_decrease")}
+                aria-keyshortcuts="Control+-"
+                disabled={scale <= MIN_SCALE}
+                onClick={() => setScale(scale - SCALE_STEP)}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label={`${scale}% · ${t("scale_reset")}`}
+                title={t("scale_reset")}
+                aria-keyshortcuts="Control+0"
+                onClick={() => setScale(DEFAULT_SCALE)}
+              >
+                <span aria-live="polite">{scale}%</span>
+              </button>
+              <button
+                type="button"
+                aria-label={t("scale_increase")}
+                title={t("scale_increase")}
+                aria-keyshortcuts="Control+Plus Control+="
+                disabled={scale >= MAX_SCALE}
+                onClick={() => setScale(scale + SCALE_STEP)}
+              >
+                +
+              </button>
+              <kbd>Ctrl+−</kbd>
+              <kbd>Ctrl+0</kbd>
+              <kbd>Ctrl++</kbd>
+            </div>
+          </fieldset>
+          <fieldset className="appearance-section">
             <legend className="appearance-label">{t("appearance_palette")}</legend>
             <div className="palette-options">
               {(Object.keys(PALETTE_LABELS) as ThemePalette[]).map((option) => (
@@ -107,6 +162,13 @@ export default function AppearanceMenu() {
               ))}
             </div>
           </fieldset>
+          <div className="shortcut-hints">
+            <span>{t("shortcut_open")}</span>
+            <kbd>Ctrl+O</kbd>
+            <span>{t("shortcut_tab")}</span>
+            <kbd>Ctrl+1–5</kbd>
+            <p>{t("shortcut_wheel")}</p>
+          </div>
         </div>
       )}
     </div>

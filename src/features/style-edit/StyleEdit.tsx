@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import "./style-workflow.css";
 
 import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
 import { DropErrorBanner } from "../../lib/DropErrorBanner";
@@ -59,7 +60,20 @@ export default function StyleEdit() {
     parsedStyle,
     validation,
     preview,
-    changeableKeys,
+    groups,
+    selectGroup,
+    excludedRows,
+    staged,
+    stagedCount,
+    stagedFiles,
+    locked,
+    replaceSource,
+    setReplaceSource,
+    handleApply,
+    applyDisabled,
+    handleUndo,
+    undoDisabled,
+    handleDiscard,
     selectedRows,
     toggleRowSelection,
     selectAllRows,
@@ -69,6 +83,7 @@ export default function StyleEdit() {
     analyzing,
     writing,
     writeDisabled,
+    unapplied,
     dropActive,
     dropError,
     setDropError,
@@ -172,8 +187,29 @@ export default function StyleEdit() {
     [advanced, selectedRows, analyzing, writing, toggleRowSelection, t]
   );
 
+  const stagedColumns: PreviewTableColumn<StylePreviewRow>[] = [
+    {
+      key: "file",
+      header: t("style_col_file"),
+      width: "minmax(64px, 1fr)",
+      render: (row) => <bdi title={row.filePath}>{row.fileName}</bdi>,
+    },
+    {
+      key: "style",
+      header: t("style_col_style"),
+      width: "minmax(56px, 0.8fr)",
+      render: (row) => <bdi title={row.styleName}>{row.styleName}</bdi>,
+    },
+    {
+      key: "changes",
+      header: t("style_field_changes"),
+      width: "minmax(116px, 2fr)",
+      render: (row) => <PropertyPreview changes={row.fieldChanges} />,
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="style-workflow space-y-4">
       {renderSubtitleFileStrip({
         dropZoneRef,
         fileContainerRef,
@@ -186,44 +222,10 @@ export default function StyleEdit() {
         selectedTitle: t("files_selected_title", fileCount),
         clearTitle: t("btn_clear_file"),
         selectLabel: analyzing ? t("btn_analyzing") : t("btn_select_files"),
-        clearDisabled: analyzing || writing,
-        selectDisabled: analyzing || writing,
+        clearDisabled: analyzing || writing || locked,
+        selectDisabled: analyzing || writing || locked,
         onClearFiles: handleClearFiles,
         onSelectFiles: handlePickFiles,
-        trailingActions: (
-          <>
-            {writing && (
-              <button
-                type="button"
-                onClick={requestCancel}
-                className="flex-none px-4 rounded-lg text-sm"
-                style={{
-                  background: "var(--cancel-bg)",
-                  color: "var(--cancel-text)",
-                  height: "38px",
-                }}
-              >
-                {t("btn_cancel")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleWrite}
-              disabled={writeDisabled}
-              className="flex-none px-6 rounded-lg font-medium text-sm transition-colors"
-              style={{
-                background: writeDisabled ? "var(--accent-disabled-bg)" : "var(--accent)",
-                color: writeDisabled ? "var(--accent-disabled-text)" : "var(--accent-text)",
-                height: "38px",
-                minWidth: "120px",
-              }}
-            >
-              {writing
-                ? t("btn_writing_style_edits")
-                : t("btn_write_style_edits", effectiveSelectedCount)}
-            </button>
-          </>
-        ),
       })}
 
       <DropErrorBanner message={dropError} onDismiss={() => setDropError(null)} />
@@ -233,6 +235,7 @@ export default function StyleEdit() {
         value={inputEncoding}
         onChange={handleInputEncodingChange}
         disabled={analyzing || writing}
+        inputLocked={locked}
         utf8Output={utf8Output}
         onUtf8OutputChange={handleUtf8OutputChange}
       />
@@ -388,8 +391,53 @@ export default function StyleEdit() {
           </div>
         )}
         <div className="style-edit-note mt-3">{t("style_inline_untouched")}</div>
-        <div className="style-edit-note">{t("style_output_note")}</div>
+        <div className="style-edit-note">
+          {t(replaceSource ? "style_backup_note" : "style_output_note")}
+        </div>
       </section>
+
+      {groups.length > 0 && (
+        <section className="style-operations-panel" aria-labelledby="style-groups">
+          <div className="style-operations-heading">
+            <strong id="style-groups">{t("style_by_name")}</strong>
+            <span>{t("style_by_name_hint")}</span>
+          </div>
+          <div className="style-name-groups">
+            {groups.map(({ name, keys, files }) => {
+              const checked = keys.filter((key) => !excludedRows.has(key)).length;
+              return (
+                <div className="style-name-group" key={name}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={analyzing || writing}
+                      ref={(input) => {
+                        if (input) input.indeterminate = checked > 0 && checked < keys.length;
+                      }}
+                      checked={checked === keys.length}
+                      aria-label={t("style_group_check", name, files.size, keys.length)}
+                      onChange={(event) =>
+                        selectGroup(keys, event.target.checked ? "check" : "uncheck")
+                      }
+                    />
+                    <bdi title={name}>{name}</bdi>
+                    <span>{t("style_group_count", files.size, keys.length)}</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="style-preview-action"
+                    disabled={analyzing || writing}
+                    aria-label={t("style_only_name", name)}
+                    onClick={() => selectGroup(keys, "only")}
+                  >
+                    {t("style_only")}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <PreviewTable
         rows={preview.rows}
@@ -408,7 +456,7 @@ export default function StyleEdit() {
               <button
                 type="button"
                 className="style-preview-action"
-                disabled={changeableKeys.size === 0 || analyzing || writing}
+                disabled={excludedRows.size === 0 || analyzing || writing}
                 onClick={selectAllRows}
               >
                 {t("style_select_all")}
@@ -416,7 +464,7 @@ export default function StyleEdit() {
               <button
                 type="button"
                 className="style-preview-action"
-                disabled={selectedRows.size === 0 || analyzing || writing}
+                disabled={groups.length === 0 || analyzing || writing}
                 onClick={clearRowSelection}
               >
                 {t("style_clear_selection")}
@@ -441,7 +489,90 @@ export default function StyleEdit() {
         </div>
       )}
 
+      {stagedCount > 0 && (
+        <>
+          <PreviewTable
+            rows={staged}
+            columns={stagedColumns}
+            rowKey={(row) => row.key}
+            className="style-preview-table"
+            maxHeight="280px"
+            title={
+              <div className="style-preview-title">
+                <span className="style-preview-title-summary">
+                  {t("style_staged", stagedCount, stagedFiles)}
+                </span>
+                <button
+                  type="button"
+                  disabled={writing || analyzing}
+                  className="style-preview-action"
+                  onClick={handleDiscard}
+                >
+                  {t("style_discard")}
+                </button>
+              </div>
+            }
+          />
+          <p className="style-edit-note">{t("style_staged_note")}</p>
+        </>
+      )}
+
       <LogPanel logs={logs} onClear={clearLogs} scrollRef={logScrollRef} />
+
+      <div className="style-action-bar">
+        <div className="style-action-hint" role="status">
+          {stagedCount > 0 ? t("style_staged", stagedCount, stagedFiles) : t("style_stage_hint")}
+          {stagedCount > 0 && unapplied && <strong> · {t("style_unapplied")}</strong>}
+        </div>
+        <div className="style-action-buttons">
+          <button
+            type="button"
+            className="style-preview-action"
+            aria-keyshortcuts="Control+Enter"
+            disabled={applyDisabled}
+            onClick={handleApply}
+          >
+            {t("style_apply", effectiveSelectedCount)}
+            <kbd>Ctrl+Enter</kbd>
+          </button>
+          <button
+            type="button"
+            className="style-preview-action"
+            aria-keyshortcuts="Control+Z"
+            disabled={undoDisabled}
+            onClick={handleUndo}
+          >
+            {t("style_undo")}
+            <kbd>Ctrl+Z</kbd>
+          </button>
+          <label title={t("style_backup_note")}>
+            <input
+              id="style-replace"
+              type="checkbox"
+              disabled={analyzing || writing || !fileCount}
+              checked={replaceSource}
+              onChange={(event) => {
+                setReplaceSource(event.target.checked);
+                setDropError(null);
+              }}
+            />
+            {t("style_replace")}
+          </label>
+          {writing && (
+            <button type="button" onClick={requestCancel} className="style-preview-action">
+              {t("btn_cancel")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="style-preview-action style-write"
+            onClick={handleWrite}
+            disabled={writeDisabled}
+          >
+            {writing ? t("btn_writing_style_edits") : t("btn_write_style_edits", stagedFiles)}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -111,6 +111,42 @@ describe("advanced ASS projection", () => {
     expect(result.changedStyleCount).toBe(1);
     expect(planner.apply(ops, []).content).toBe(text);
   });
+  it("merges properties against the original row and drops fields that were restored", () => {
+    const base = createStyleDocumentPlanner(text);
+    const ids = new Set([base.styles[0]!.id]);
+    const first = base.stage(apply(["Shadow", "Outline"]), ids);
+    const second = first.stage(apply(["Outline"], change("Outline", "5")), ids);
+    const third = second.stage(apply(["Shadow"], change("Shadow", "1")), ids);
+    expect(first.render().content).toBe(text.replace("1, Subtitles, 2 ", "0, Subtitles, 0 "));
+    expect(second.stagedRows[0]!.fieldChanges).toEqual([
+      { field: "Shadow", before: "1", after: "0" },
+      { field: "Outline", before: "2", after: "5" },
+    ]);
+    expect(third.render().content).toBe(text.replace("1, Subtitles, 2 ", "1, Subtitles, 5 "));
+    const reverted = third.stage(apply(["Outline"], change("Outline", "2")), ids);
+    expect(reverted.stagedRows).toEqual([]);
+    expect(reverted.render().content).toBe(text);
+    expect(second.reset().render().content).toBe(text);
+    expect(base.render().content).toBe(text);
+  });
+
+  it("matches a quick font filter against the applied value and preserves unrelated edits", () => {
+    const source = text.replace("Extra", "Fontname");
+    const base = createStyleDocumentPlanner(source);
+    const ids = new Set([base.styles[0]!.id]);
+    const staged = base.stage(apply(["Fontname", "Shadow"]), ids);
+    const quick = {
+      fontFamily: { enabled: true, sourceFamily: "Example Serif", targetFamily: "Replacement" },
+    };
+    expect(staged.plan(quick).rows[0]!.fontFamilyBefore).toBe("Example Serif");
+    const next = staged.stage(quick, ids);
+    expect(next.render().content).toBe(
+      source.replace("1, Subtitles, 2 , untouched", "0, Subtitles, 2 , Replacement")
+    );
+    expect(next.plan(quick).changedStyleCount).toBe(0);
+    expect(() => next.stage(quick, new Set(["missing"]))).toThrow(/does not exist/);
+  });
+
   it("replaces all 22 properties, never names, references or inline overrides", () => {
     const source =
       "Style: Keep,Other,36,&H00123456,&H00123456,&H00123456,&H00123456,-1,-1,-1,-1,10,20,0,-45,3,1,2,2,100,200,300,128";

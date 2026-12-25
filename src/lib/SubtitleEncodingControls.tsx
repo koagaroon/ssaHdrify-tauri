@@ -62,6 +62,7 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
+  inputLocked?: boolean;
   utf8Output?: boolean;
   onUtf8OutputChange?: (value: boolean) => void;
 }
@@ -116,6 +117,7 @@ export function SubtitleEncodingControls({
   value,
   onChange,
   disabled,
+  inputLocked,
   utf8Output,
   onUtf8OutputChange,
 }: Props) {
@@ -133,7 +135,7 @@ export function SubtitleEncodingControls({
             className="rounded-lg px-2 py-1"
             style={controlStyle}
             value={value}
-            disabled={disabled}
+            disabled={disabled || inputLocked}
             onChange={(event) => onChange(event.target.value)}
           >
             <option value="auto">{t("encoding_auto")}</option>
