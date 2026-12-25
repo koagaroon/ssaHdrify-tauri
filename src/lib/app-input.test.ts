@@ -73,8 +73,13 @@ describe("desktop shortcuts", () => {
   });
 
   it.each([
-    { ctrlKey: false }, { metaKey: true }, { altKey: true }, { shiftKey: true },
-    { repeat: true }, { defaultPrevented: true }, { isComposing: true },
+    { ctrlKey: false },
+    { metaKey: true },
+    { altKey: true },
+    { shiftKey: true },
+    { repeat: true },
+    { defaultPrevented: true },
+    { isComposing: true },
   ])("does not consume unrelated keystrokes %j", (options) => {
     const { actions, press } = shortcuts();
     expect(press("o", options)).not.toHaveBeenCalled();
@@ -84,11 +89,7 @@ describe("desktop shortcuts", () => {
 
 function dropdown() {
   class Select {
-    options = [
-      { matches: () => false },
-      { matches: () => true },
-      { matches: () => false },
-    ];
+    options = [{ matches: () => false }, { matches: () => true }, { matches: () => false }];
     selectedIndex = 0;
     matches = vi.fn(() => false);
     multiple = false;
@@ -101,7 +102,12 @@ function dropdown() {
   function wheel(deltaY: number, options: Partial<WheelEvent> = {}) {
     const preventDefault = vi.fn();
     handleSelectWheel({
-      target: select, cancelable: true, deltaX: 0, deltaY, preventDefault, ...options,
+      target: select,
+      cancelable: true,
+      deltaX: 0,
+      deltaY,
+      preventDefault,
+      ...options,
     } as unknown as WheelEvent);
     return preventDefault;
   }
@@ -140,8 +146,13 @@ describe("wheel selection", () => {
   });
 
   it.each([
-    { deltaX: 120 }, { ctrlKey: true }, { shiftKey: true }, { altKey: true },
-    { metaKey: true }, { defaultPrevented: true }, { cancelable: false },
+    { deltaX: 120 },
+    { ctrlKey: true },
+    { shiftKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { defaultPrevented: true },
+    { cancelable: false },
   ])("ignores modified or horizontal wheel gestures %j", (options) => {
     const { select, wheel } = dropdown();
     expect(wheel(100, options)).not.toHaveBeenCalled();

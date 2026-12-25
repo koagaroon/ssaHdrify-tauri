@@ -95,7 +95,8 @@ interface FileContextValue {
   /** Protect loaded subtitle sources across all tabs before confirming outputs. */
   findLoadedInputConflictKeys: (
     outputPaths: readonly string[],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    mode?: "replace-style"
   ) => Promise<ReadonlySet<string>>;
 }
 
@@ -110,40 +111,58 @@ export function FileProvider({ children }: { children: ReactNode }) {
   const [renameFiles, setRenameFiles] = useState<BatchRenameFilesState | null>(null);
   const [styleFiles, setStyleFiles] = useState<StyleFilesState | null>(null);
 
-  const loadedSubtitlePaths = useMemo(
+  const otherTabPaths = useMemo(
     () => [
       ...new Set([
         ...(hdrFiles?.filePaths ?? []),
         ...(timingFiles?.filePaths ?? []),
         ...(fontsFiles?.filePaths ?? []),
         ...(renameFiles?.subtitlePaths ?? []),
-        ...(styleFiles?.filePaths ?? []),
       ]),
     ],
-    [hdrFiles, timingFiles, fontsFiles, renameFiles, styleFiles]
+    [hdrFiles, timingFiles, fontsFiles, renameFiles]
   );
 
   const findLoadedInputConflictKeys = useCallback(
-    async (outputPaths: readonly string[], signal?: AbortSignal): Promise<ReadonlySet<string>> => {
-      const outputs = [...new Set(outputPaths)];
+    async (
+      outputPaths: readonly string[],
+      signal?: AbortSignal,
+      mode?: "replace-style"
+    ): Promise<ReadonlySet<string>> => {
+      const replacing = mode === "replace-style";
+      const targets = new Set(outputPaths);
+      const outputs = [...targets];
+      // Only exact style targets may be replaced. Protect other tabs, aliases and untouched styles.
+      const loadedSubtitlePaths = [
+        ...new Set([
+          ...otherTabPaths,
+          ...(styleFiles?.filePaths ?? []).filter((path) => !replacing || !targets.has(path)),
+        ]),
+      ];
       const conflicts = new Set<string>();
       const chunkSize = SELECTED_INPUT_CONFLICT_BATCH_LIMIT;
+      if (replacing && outputs.length > chunkSize) throw new Error("Too many replacement paths");
       // This bounds each IPC request without imposing a combined selection cap
       // on independent tabs. Sources are the context snapshot for this run.
       for (let outputStart = 0; outputStart < outputs.length; outputStart += chunkSize) {
         const outputChunk = outputs.slice(outputStart, outputStart + chunkSize);
-        for (let inputStart = 0; inputStart < loadedSubtitlePaths.length; inputStart += chunkSize) {
+        for (
+          let inputStart = 0;
+          inputStart < Math.max(1, loadedSubtitlePaths.length);
+          inputStart += chunkSize
+        ) {
           if (signal?.aborted) return conflicts;
           const found = await findSelectedInputConflictKeys(
             loadedSubtitlePaths.slice(inputStart, inputStart + chunkSize),
-            outputChunk
+            outputChunk,
+            replacing
           );
           for (const key of found) conflicts.add(key);
         }
       }
       return conflicts;
     },
-    [loadedSubtitlePaths]
+    [otherTabPaths, styleFiles]
   );
 
   const isFileInUse = useCallback(

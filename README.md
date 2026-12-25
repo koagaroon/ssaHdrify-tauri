@@ -210,6 +210,8 @@ Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,
 
 #### Apply different presets to dialogue and signs across a season
 
+For bilingual dialogue, use **Only** on the Chinese style, apply its preset, then do the same for the English style. Click **Write** once. If you select just those two styles, the opening and ending styles stay unchanged.
+
 1. Open **Advanced ASS** and load a style line. Choose **Clear properties**, check **Outline width** and enter `2.5`. For all 22 properties, choose **Full style**.
 2. To reuse these settings, click **Save as new**. The suggested name comes from the pasted line. You can change it to “Dialogue outline”.
 3. Under **Select by style name**, find the dialogue style, for example `Default`, and click **Only** next to it. This selects every row with that exact name across all loaded files. Each name appears once with file and row counts. To combine groups, check multiple names. You can also adjust individual rows in the preview.

@@ -18,7 +18,8 @@ export function handleAppKeyDown(event: KeyboardEvent, actions: AppShortcuts) {
     event.metaKey ||
     (event.shiftKey && event.key !== "+") ||
     document.querySelector('dialog[open], [aria-modal="true"]')
-  ) return;
+  )
+    return;
 
   // Zoom remains available from inside Appearance, including its radio buttons.
   const key = event.key.toLowerCase();
@@ -35,7 +36,8 @@ export function handleAppKeyDown(event: KeyboardEvent, actions: AppShortcuts) {
     actions.busy ||
     document.querySelector('[role="dialog"], [role="listbox"]') ||
     document.activeElement?.closest('input, textarea, select, [contenteditable], [role="textbox"]')
-  ) return;
+  )
+    return;
 
   event.preventDefault();
   if (key === "o") actions.openFiles();
@@ -59,7 +61,8 @@ export function handleSelectWheel(event: WheelEvent) {
     select.multiple ||
     select.size > 1 ||
     select.matches(":disabled, [inert] *")
-  ) return;
+  )
+    return;
 
   const step = event.deltaY > 0 ? 1 : -1;
   for (let i = select.selectedIndex + step; i >= 0 && i < select.options.length; i += step) {

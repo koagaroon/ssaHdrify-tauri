@@ -48,6 +48,21 @@ describe("release configuration contract", () => {
     expect(cargoLockVersion).toBe(packageJson.version);
   });
 
+  it("links both guides and names the matching source archive in each stable version", async () => {
+    const { version } = JSON.parse(await readText("../../package.json")) as { version: string };
+    for (const [guide, translation] of [
+      ["README.md", "README-CN.md"],
+      ["README-CN.md", "README.md"],
+    ]) {
+      const text = await readText(`../../${guide}`);
+      expect(text).toContain(`](${translation})`);
+      if (!version.includes("-")) {
+        expect(text).toContain(`ssahdrify_v${version}_source.tar.gz`);
+        expect(text).toContain(`ssahdrify-v${version}-source`);
+      }
+    }
+  });
+
   it("keeps one Node build line and the declared Rust floor aligned with the tested pin", async () => {
     const packageJson = JSON.parse(await readText("../../package.json")) as {
       engines: { node: string };

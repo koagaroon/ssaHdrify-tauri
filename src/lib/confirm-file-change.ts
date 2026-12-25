@@ -1,5 +1,5 @@
 interface FileChangeOptions {
-  action: "overwrite" | "rename";
+  action: "overwrite" | "rename" | "discard";
   t: (key: string) => string;
   signal: AbortSignal | undefined;
 }
@@ -23,7 +23,11 @@ export async function confirmFileChange(
   title.id = "file-confirm-title";
   title.className = "modal-head modal-title";
   title.textContent = t(
-    action === "rename" ? "dialog_rename_inplace_title" : "dialog_overwrite_title"
+    action === "discard"
+      ? "style_discard"
+      : action === "rename"
+        ? "dialog_rename_inplace_title"
+        : "dialog_overwrite_title"
   );
   const body = document.createElement("p");
   body.id = "file-confirm-message";
@@ -38,7 +42,13 @@ export async function confirmFileChange(
   cancel.textContent = t("btn_cancel");
   const accept = document.createElement("button");
   accept.type = "button";
-  accept.textContent = t(action === "rename" ? "btn_confirm_rename" : "btn_confirm_overwrite");
+  accept.textContent = t(
+    action === "discard"
+      ? "style_discard"
+      : action === "rename"
+        ? "btn_confirm_rename"
+        : "btn_confirm_overwrite"
+  );
   buttons.append(cancel, accept);
   dialog.append(title, body, buttons);
 

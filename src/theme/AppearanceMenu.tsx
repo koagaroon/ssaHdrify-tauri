@@ -30,7 +30,10 @@ export default function AppearanceMenu() {
   const menuId = useId();
   useClickOutside(open, containerRef, () => setOpen(false));
   useEffect(() => {
-    if (open) containerRef.current?.querySelector<HTMLButtonElement>(".scale-options button:enabled")?.focus();
+    if (open)
+      containerRef.current
+        ?.querySelector<HTMLButtonElement>(".scale-options button:enabled")
+        ?.focus();
   }, [open]);
 
   return (
@@ -38,7 +41,8 @@ export default function AppearanceMenu() {
       ref={containerRef}
       style={{ position: "relative" }}
       onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
       }}
     >
       <button

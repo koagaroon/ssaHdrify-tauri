@@ -266,11 +266,13 @@ export const SELECTED_INPUT_CONFLICT_BATCH_LIMIT = 5_000;
 /** Resolve existing path aliases once before overwrite consent for a batch. */
 export async function findSelectedInputConflictKeys(
   inputPaths: readonly string[],
-  outputPaths: readonly string[]
+  outputPaths: readonly string[],
+  replacingStyleSources = false
 ): Promise<ReadonlySet<string>> {
   const conflicts = await invoke<string[]>("safe_find_selected_input_conflicts", {
     inputPaths,
     outputPaths,
+    ...(replacingStyleSources && { replacingStyleSources }),
   });
   return new Set(conflicts.map(normalizeOutputKey));
 }
@@ -291,6 +293,7 @@ export async function writeText(path: string, content: string, overwrite = false
 }
 
 export interface StyleEditWriteRequest {
+  replaceSource?: true;
   sourcePath: string;
   encodingOptions?: { inputEncoding: string; utf8Output: boolean };
   expectedRevision: string;
@@ -299,15 +302,13 @@ export interface StyleEditWriteRequest {
 }
 
 /**
- * Write a previewed ASS/SSA style edit to a new sibling file.
- *
- * Rust re-reads and hashes the source, preserves its encoding/BOM by default,
- * and uses an exclusive create-new destination open. A stale source or an output
- * that appeared after preview fails without replacing any file.
+ * Rust checks the source revision and preserves the original encoding by default.
+ * A new sibling is exclusive. Explicit replacement requires a new .bak first.
  */
 export async function writeStyleEditOutput(request: StyleEditWriteRequest): Promise<void> {
   await invoke("safe_write_style_edit_output", {
     sourcePath: request.sourcePath,
+    ...(request.replaceSource && { replaceSource: true }),
     expectedRevision: request.expectedRevision,
     outputPath: request.outputPath,
     content: request.content,

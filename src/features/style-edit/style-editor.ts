@@ -550,7 +550,11 @@ function resolveAppearance(parsed: ParsedDocument, operations: StyleEditOperatio
   });
 }
 
-function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): ProjectedStyleRow[] {
+function projectRows(
+  parsed: ParsedDocument,
+  operations: StyleEditOperations,
+  staged?: ReadonlyMap<string, ProjectedStyleRow>
+): ProjectedStyleRow[] {
   const targets = resolveAppearance(parsed, operations);
   const format = parsed.format;
   if (operations.fontFamily?.enabled && !format.includes("fontname")) {
@@ -569,13 +573,15 @@ function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): P
   }
 
   return parsed.rows.map((row) => {
-    let fontFamilyAfter = row.fontFamilyBefore;
-    let fontSizeAfter = row.fontSizeBefore;
+    const current = staged?.get(row.id)?.publicRow;
+    const fontFamilyBefore = current?.fontFamilyAfter ?? row.fontFamilyBefore;
+    const fontSizeBefore = current?.fontSizeAfter ?? row.fontSizeBefore;
     const fieldChanges: StyleFieldChange[] = [];
     for (const { field, index, after } of targets) {
       const raw = row.fields[index]!;
       assertRawStyleFieldSafe(raw, field, row.lineNumber);
-      const before = raw.trim();
+      const before =
+        current?.fieldChanges.find((change) => change.field === field)?.after ?? raw.trim();
       if (before.length > 256) {
         throw new StyleEditError(
           "invalid-style-row",
@@ -585,53 +591,64 @@ function projectRows(parsed: ParsedDocument, operations: StyleEditOperations): P
       }
       if (before === after) continue;
       fieldChanges.push({ field, before, after });
-      if (field === "Fontname") fontFamilyAfter = after;
-      if (field === "Fontsize") fontSizeAfter = after;
     }
     const familyOperation = operations.fontFamily;
-    if (familyOperation?.enabled && row.fontFamilyBefore !== null) {
+    if (familyOperation?.enabled && fontFamilyBefore !== null) {
       const matchesFilter =
         familyOperation.sourceFamily === undefined ||
-        normalizeFamilyForMatch(row.fontFamilyBefore) ===
+        normalizeFamilyForMatch(fontFamilyBefore) ===
           normalizeFamilyForMatch(familyOperation.sourceFamily);
-      if (matchesFilter && row.fontFamilyBefore !== familyOperation.targetFamily) {
-        fontFamilyAfter = familyOperation.targetFamily;
+      if (matchesFilter && fontFamilyBefore !== familyOperation.targetFamily) {
         fieldChanges.push({
           field: "Fontname",
-          before: row.fontFamilyBefore,
-          after: fontFamilyAfter,
+          before: fontFamilyBefore,
+          after: familyOperation.targetFamily,
         });
       }
     }
 
     const sizeOperation = operations.fontSize;
-    if (sizeOperation?.enabled && row.fontSizeBefore !== null) {
-      const beforeNumber = parseFiniteNumberText(row.fontSizeBefore);
+    if (sizeOperation?.enabled && fontSizeBefore !== null) {
+      const beforeNumber = parseFiniteNumberText(fontSizeBefore);
       if (beforeNumber === null || beforeNumber !== sizeOperation.targetSize) {
-        fontSizeAfter = formatTargetSize(sizeOperation.targetSize);
-        fieldChanges.push({ field: "Fontsize", before: row.fontSizeBefore, after: fontSizeAfter });
+        fieldChanges.push({
+          field: "Fontsize",
+          before: fontSizeBefore,
+          after: formatTargetSize(sizeOperation.targetSize),
+        });
       }
     }
 
-    return {
-      source: row,
-      publicRow: {
-        id: row.id,
-        lineNumber: row.lineNumber,
-        section: row.section,
-        styleName: row.styleName,
-        fontFamilyBefore: row.fontFamilyBefore,
-        fontFamilyAfter,
-        fontSizeBefore: row.fontSizeBefore,
-        fontSizeAfter,
-        fieldChanges,
-        changes: fieldChanges.map(({ field }) =>
-          field === "Fontname" ? "fontFamily" : field === "Fontsize" ? "fontSize" : field
-        ),
-        willChange: fieldChanges.length > 0,
-      },
-    };
+    return projectedRow(row, fieldChanges, fontFamilyBefore, fontSizeBefore);
   });
+}
+
+function projectedRow(
+  row: ParsedStyleRow,
+  fieldChanges: StyleFieldChange[],
+  fontFamilyBefore = row.fontFamilyBefore,
+  fontSizeBefore = row.fontSizeBefore
+): ProjectedStyleRow {
+  return {
+    source: row,
+    publicRow: {
+      id: row.id,
+      lineNumber: row.lineNumber,
+      section: row.section,
+      styleName: row.styleName,
+      fontFamilyBefore,
+      fontFamilyAfter:
+        fieldChanges.find(({ field }) => field === "Fontname")?.after ?? fontFamilyBefore,
+      fontSizeBefore,
+      fontSizeAfter:
+        fieldChanges.find(({ field }) => field === "Fontsize")?.after ?? fontSizeBefore,
+      fieldChanges,
+      changes: fieldChanges.map(({ field }) =>
+        field === "Fontname" ? "fontFamily" : field === "Fontsize" ? "fontSize" : field
+      ),
+      willChange: fieldChanges.length > 0,
+    },
+  };
 }
 
 function buildPlan(rows: ProjectedStyleRow[]): StyleEditPlan {
@@ -761,19 +778,71 @@ export function inspectStyleDocument(content: string): StyleDocumentInspection {
  * The returned closure is synchronous but only maps already-parsed style
  * rows, so changing a target does not rescan the full subtitle text.
  */
-export function createStyleDocumentPlanner(content: string): {
+export function createStyleDocumentPlanner(content: string): StyleDocumentPlanner {
+  const parsed = parseDocument(content);
+  return documentPlanner(parsed, new Map());
+}
+
+interface StyleDocumentPlanner {
   inspect: StyleDocumentInspection;
+  styles: readonly Pick<StyleEditRow, "id" | "styleName">[];
+  stagedRows: readonly StyleEditRow[];
   plan: (operations: StyleEditOperations) => StyleEditPlan;
+  stage: (
+    operations: StyleEditOperations,
+    selectedRowIds: ReadonlySet<string>
+  ) => StyleDocumentPlanner;
+  reset: () => StyleDocumentPlanner;
+  render: () => StyleEditApplyResult;
   apply: (
     operations: StyleEditOperations,
     selectedRowIds?: readonly string[] | ReadonlySet<string>
   ) => StyleEditApplyResult;
-} {
-  const parsed = parseDocument(content);
+}
+
+// Snapshots share one parsed subtitle. Store only final differences from the original
+// so undo never copies dialogue and a later preset can restore just one property.
+function documentPlanner(
+  parsed: ParsedDocument,
+  staged: ReadonlyMap<string, ProjectedStyleRow>
+): StyleDocumentPlanner {
+  const ordered = parsed.rows.flatMap(({ id }) => {
+    const row = staged.get(id);
+    return row ? [row] : [];
+  });
+  function stage(
+    operations: StyleEditOperations,
+    selectedRowIds?: readonly string[] | ReadonlySet<string>
+  ) {
+    const draft = projectRows(parsed, operations, staged);
+    const selected = selectedIdSet(selectedRowIds, buildPlan(draft));
+    const next = new Map(staged);
+    for (const { source, publicRow } of draft) {
+      if (!selected.has(source.id) || !publicRow.willChange) continue;
+      const prior = staged.get(source.id)?.publicRow.fieldChanges ?? [];
+      const fields = new Map(prior.map((change) => [change.field, change]));
+      for (const change of publicRow.fieldChanges) {
+        const before = fields.get(change.field)?.before ?? change.before;
+        if (before === change.after) fields.delete(change.field);
+        else fields.set(change.field, { ...change, before });
+      }
+      if (fields.size) next.set(source.id, projectedRow(source, [...fields.values()]));
+      else next.delete(source.id);
+    }
+    return documentPlanner(parsed, next);
+  }
   return {
     inspect: { styleCount: parsed.rows.length },
-    plan: (operations) => buildPlan(projectRows(parsed, operations)),
-    apply: (operations, selectedRowIds) => applyParsedStyleEdit(parsed, operations, selectedRowIds),
+    styles: parsed.rows.map(({ id, styleName }) => ({ id, styleName })),
+    stagedRows: ordered.map(({ publicRow }) => publicRow),
+    plan: (operations) => buildPlan(projectRows(parsed, operations, staged)),
+    stage,
+    reset: () => documentPlanner(parsed, new Map()),
+    render: () => renderProjected(parsed, ordered),
+    apply: (operations, selectedRowIds) =>
+      staged.size
+        ? stage(operations, selectedRowIds).render()
+        : applyParsedStyleEdit(parsed, operations, selectedRowIds),
   };
 }
 
@@ -808,7 +877,14 @@ function applyParsedStyleEdit(
   operations: StyleEditOperations,
   selectedRowIds?: readonly string[] | ReadonlySet<string>
 ): StyleEditApplyResult {
-  const projected = projectRows(parsed, operations);
+  return renderProjected(parsed, projectRows(parsed, operations), selectedRowIds);
+}
+
+function renderProjected(
+  parsed: ParsedDocument,
+  projected: ProjectedStyleRow[],
+  selectedRowIds?: readonly string[] | ReadonlySet<string>
+): StyleEditApplyResult {
   const plan = buildPlan(projected);
   const selected = selectedIdSet(selectedRowIds, plan);
   const indices = new Map(parsed.format.map((column, index) => [column, index]));

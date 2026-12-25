@@ -264,7 +264,15 @@ function App() {
             title={t("titlebar_maximize")}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="2.5" y="2.5" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <rect
+                x="2.5"
+                y="2.5"
+                width="11"
+                height="11"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
             </svg>
           </button>
           <button

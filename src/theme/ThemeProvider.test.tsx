@@ -261,8 +261,12 @@ describe("interface scale", () => {
   );
 
   it("keeps the live scale within bounds even if reading or writing preferences fails", () => {
-    storage.getItem.mockImplementation(() => { throw new Error("Storage denied"); });
-    storage.setItem.mockImplementation(() => { throw new Error("Storage denied"); });
+    storage.getItem.mockImplementation(() => {
+      throw new Error("Storage denied");
+    });
+    storage.setItem.mockImplementation(() => {
+      throw new Error("Storage denied");
+    });
     expect(renderProvider().scale).toBe(100);
     renderProvider().setScale(150);
     renderProvider().setScale(160);

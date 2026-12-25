@@ -7,6 +7,7 @@ import {
   sanitizeError,
   sanitizeForDialog,
 } from "../../lib/dedup-helpers";
+import { confirmFileChange } from "../../lib/confirm-file-change";
 import { useFileContext } from "../../lib/FileContext";
 import type { Status } from "../../lib/StatusContext";
 import {
@@ -45,6 +46,11 @@ import {
 
 const ASS_EXTENSIONS = new Set(["ass", "ssa"]);
 const MAX_CONCURRENT_STYLE_PROBES = 16;
+const MAX_UNDO = 20;
+
+function rowKey(path: string, id: string) {
+  return `${path}\u001f${id}`;
+}
 
 interface LoadedStyleFile {
   path: string;
@@ -94,6 +100,9 @@ export function useStyleEditController() {
   const { logs, addLog, clearLogs, logScrollRef } = useLogPanel();
 
   const [loadedFiles, setLoadedFiles] = useState<LoadedStyleFile[]>([]);
+  const [history, setHistory] = useState<LoadedStyleFile[][]>([]);
+  const [replaceSource, setReplaceSource] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [fontFamilyEnabled, setFontFamilyEnabled] = useState(false);
   const [targetFontFamily, setTargetFontFamily] = useState("");
   const [sourceFilterEnabled, setSourceFilterEnabled] = useState(false);
@@ -174,30 +183,61 @@ export function useStyleEditController() {
     };
   }, [validation, advanced, appearance, fontFamilyEnabled, sourceFilterEnabled, fontSizeEnabled]);
 
+  const groups = useMemo(() => {
+    const byName = new Map<string, { name: string; keys: string[]; files: Set<string> }>();
+    for (const file of loadedFiles) {
+      for (const { id, styleName } of file.planner.styles) {
+        let group = byName.get(styleName);
+        if (!group) {
+          group = { name: styleName, keys: [], files: new Set() };
+          byName.set(styleName, group);
+        }
+        group.keys.push(rowKey(file.path, id));
+        group.files.add(file.path);
+      }
+    }
+    return [...byName.values()];
+  }, [loadedFiles]);
+  const allKeys = useMemo(() => groups.flatMap((group) => group.keys), [groups]);
+  const staged = useMemo(
+    () =>
+      loadedFiles.flatMap((file) =>
+        file.planner.stagedRows.map((row) => ({
+          ...row,
+          key: rowKey(file.path, row.id),
+          filePath: file.path,
+          fileName: file.name,
+        }))
+      ),
+    [loadedFiles]
+  );
+  const stagedCount = staged.length;
+  const stagedFiles = useMemo(() => new Set(staged.map((row) => row.filePath)).size, [staged]);
+  const locked = stagedCount > 0 || discarding;
   const preview = useMemo(() => {
     const rows: StylePreviewRow[] = [];
     const errors = new Map<string, StylePreviewError>();
     const outputPaths = new Map<string, string>();
-    if (!validation.valid) return { rows, errors, outputPaths };
     for (const file of loadedFiles) {
       let outputPath: string;
       try {
-        outputPath = deriveStyledPath(file.path);
+        outputPath = replaceSource ? file.path : deriveStyledPath(file.path);
       } catch (error) {
         errors.set(file.path, { kind: "output", reason: sanitizeError(error) });
         continue;
       }
       try {
+        outputPaths.set(file.path, outputPath);
+        if (!validation.valid) continue;
         const plan = file.planner.plan(operations);
         for (const row of plan.rows) {
           rows.push({
             ...row,
-            key: `${file.path}\u001f${row.id}`,
+            key: rowKey(file.path, row.id),
             filePath: file.path,
             fileName: file.name,
           });
         }
-        outputPaths.set(file.path, outputPath);
       } catch (error) {
         const reason =
           error instanceof StyleEditError && error.code === "legacy-style"
@@ -209,7 +249,7 @@ export function useStyleEditController() {
       }
     }
     return { rows, errors, outputPaths };
-  }, [loadedFiles, operations, validation.valid, t]);
+  }, [loadedFiles, operations, validation.valid, replaceSource, t]);
 
   const changeableKeys = useMemo(
     () => new Set(preview.rows.filter((row) => row.willChange).map((row) => row.key)),
@@ -217,9 +257,8 @@ export function useStyleEditController() {
   );
 
   useEffect(() => {
-    if (!validation.valid) return;
     setLastActionResult(null);
-  }, [changeableKeys, validation.valid]);
+  }, [operations]);
 
   const selectedRows = useMemo(
     () => reconcileStyleSelection(excludedRows, changeableKeys),
@@ -235,12 +274,138 @@ export function useStyleEditController() {
     return t("style_no_editable_styles");
   }, [fileCount, preview.errors.size, validation.hasEnabledOperation, validation.valid, t]);
 
-  const writeDisabled = isStyleEditWriteDisabled({
+  const busy = analyzing || writing || discarding;
+  const applyDisabled = isStyleEditWriteDisabled({
     fileCount,
-    busy: analyzing || writing,
+    busy,
     operationsValid: validation.valid && preview.errors.size === 0,
     effectiveSelectedRowCount: effectiveSelectedCount,
   });
+
+  // Invalid drafts can have no projected rows. A selected group still needs
+  // to be applied or cleared before writing earlier edits.
+  const unapplied =
+    effectiveSelectedCount > 0 ||
+    ((!validation.valid || preview.errors.size > 0) &&
+      allKeys.some((key) => !excludedRows.has(key)));
+  const writeDisabled =
+    busy ||
+    stagedCount === 0 ||
+    unapplied ||
+    staged.some((row) => !preview.outputPaths.has(row.filePath));
+
+  const clearRowSelection = useCallback(() => {
+    setExcludedRows(new Set(allKeys));
+    setLastActionResult(null);
+  }, [allKeys]);
+
+  const selectGroup = useCallback(
+    (keys: readonly string[], mode: "only" | "check" | "uncheck") => {
+      setExcludedRows((previous) => {
+        const excluded = new Set(mode === "only" ? allKeys : previous);
+        for (const key of keys) {
+          if (mode === "uncheck") excluded.add(key);
+          else excluded.delete(key);
+        }
+        return excluded;
+      });
+      setLastActionResult(null);
+    },
+    [allKeys]
+  );
+
+  const handleApply = useCallback(() => {
+    if (applyDisabled || busyRef.current) return;
+    pickGenerationRef.current += 1;
+    const next = loadedFiles.map((file) => {
+      const ids = new Set(
+        file.planner.styles
+          .filter((row) => selectedRows.has(rowKey(file.path, row.id)))
+          .map((row) => row.id)
+      );
+      return ids.size ? { ...file, planner: file.planner.stage(operations, ids) } : file;
+    });
+    setHistory((previous) => [...previous.slice(1 - MAX_UNDO), loadedFiles]);
+    setLoadedFiles(next);
+    clearRowSelection();
+    setDropError(null);
+  }, [applyDisabled, loadedFiles, operations, selectedRows, clearRowSelection]);
+
+  const handleUndo = useCallback(() => {
+    const previous = history.at(-1);
+    if (!previous || busy || busyRef.current) return;
+    pickGenerationRef.current += 1;
+    setLoadedFiles(previous);
+    setHistory(history.slice(0, -1));
+    clearRowSelection();
+    setDropError(null);
+  }, [history, busy, clearRowSelection]);
+
+  const handleDiscard = async () => {
+    if (!stagedCount || busy || busyRef.current) return;
+    const abort = new AbortController();
+    abortRef.current = abort;
+    busyRef.current = true;
+    setDiscarding(true);
+    try {
+      if (
+        !(await confirmFileChange(t("style_confirm_discard", stagedCount, stagedFiles), {
+          action: "discard",
+          t,
+          signal: abort.signal,
+        }))
+      )
+        return;
+      setLoadedFiles(loadedFiles.map((file) => ({ ...file, planner: file.planner.reset() })));
+      setHistory([]);
+      clearRowSelection();
+      setDropError(null);
+      setReplaceSource(false);
+    } catch (error) {
+      setDropError(sanitizeError(error));
+    } finally {
+      abortRef.current = null;
+      busyRef.current = false;
+      setDiscarding(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    function shortcut(event: KeyboardEvent) {
+      if (
+        !event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.repeat ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        document.getElementById("panel-style")?.getAttribute("aria-hidden") !== "false" ||
+        document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')
+      )
+        return;
+      if (event.key === "Enter" && !applyDisabled) {
+        event.preventDefault();
+        handleApply();
+      } else if (
+        event.key.toLowerCase() === "z" &&
+        history.length > 0 &&
+        !busy &&
+        !(
+          event.target instanceof Element &&
+          event.target.closest(
+            'input:not([type="checkbox"]),textarea,[contenteditable]:not([contenteditable="false"])'
+          )
+        )
+      ) {
+        event.preventDefault();
+        handleUndo();
+      }
+    }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [applyDisabled, busy, handleApply, handleUndo, history.length]);
 
   useClickOutside(showFileList, fileContainerRef, () => setShowFileList(false));
 
@@ -313,6 +478,8 @@ export function useStyleEditController() {
 
         if (generation !== pickGenerationRef.current) return;
         setExcludedRows(new Set());
+        setHistory([]);
+        setReplaceSource(false);
         setLoadedFiles(nextFiles);
         setStyleFiles({
           filePaths: nextFiles.map((file) => file.path),
@@ -331,7 +498,9 @@ export function useStyleEditController() {
   );
 
   const handleInputEncodingChange = async (encoding: string) => {
-    if (busyRef.current || analyzing || writing || encoding === inputEncoding) return;
+    if (busyRef.current || analyzing || writing || locked || encoding === inputEncoding) return;
+    setHistory([]);
+    setReplaceSource(false);
     const generation = ++pickGenerationRef.current;
     setInputEncoding(encoding);
     // Invalidate the old edit plan even if the new decoder rejects a file.
@@ -353,7 +522,7 @@ export function useStyleEditController() {
   };
 
   const handlePickFiles = useCallback(async () => {
-    if (busyRef.current || analyzing || writing) return;
+    if (busyRef.current || analyzing || writing || locked) return;
     const generation = (pickGenerationRef.current += 1);
     setLastActionResult(null);
     try {
@@ -364,11 +533,11 @@ export function useStyleEditController() {
       if (generation !== pickGenerationRef.current) return;
       addLog(t("error_prefix", sanitizeError(error)), "error");
     }
-  }, [analyzing, writing, ingestPaths, addLog, t]);
+  }, [analyzing, writing, locked, ingestPaths, addLog, t]);
 
   const handleDroppedPaths = useCallback(
     async (paths: string[]) => {
-      if (busyRef.current || analyzing || writing) return;
+      if (busyRef.current || analyzing || writing || locked) return;
       const generation = (pickGenerationRef.current += 1);
       setLastActionResult(null);
       const assPaths = paths.filter(hasAssExtension);
@@ -380,7 +549,7 @@ export function useStyleEditController() {
       }
       await ingestPaths(assPaths, generation);
     },
-    [analyzing, writing, ingestPaths, addLog, t]
+    [analyzing, writing, locked, ingestPaths, addLog, t]
   );
 
   useFolderDrop({
@@ -392,15 +561,17 @@ export function useStyleEditController() {
       setDropError(message);
       addLog(t("error_prefix", message), "error");
     },
-    disabled: analyzing || writing,
+    disabled: analyzing || writing || locked,
     t,
   });
 
   const handleClearFiles = useCallback(() => {
-    if (busyRef.current || analyzing || writing) return;
+    if (busyRef.current || analyzing || writing || locked) return;
     pickGenerationRef.current += 1;
     abortRef.current?.abort();
     clearFile("style");
+    setHistory([]);
+    setReplaceSource(false);
     setLoadedFiles([]);
     setExcludedRows(new Set());
     setAnalyzing(false);
@@ -408,7 +579,7 @@ export function useStyleEditController() {
     setProgress(null);
     setDropError(null);
     setLastActionResult(null);
-  }, [analyzing, writing, clearFile]);
+  }, [analyzing, writing, locked, clearFile]);
 
   const handleWrite = useCallback(async () => {
     if (writeDisabled || busyRef.current) return;
@@ -422,26 +593,11 @@ export function useStyleEditController() {
     setLastActionResult(null);
 
     try {
-      if (preview.errors.size > 0) {
-        for (const [path, error] of preview.errors) {
-          const key =
-            error.kind === "output" ? "msg_style_output_path_error" : "msg_style_parse_error";
-          addLog(t(key, safeFileName(path), error.reason), "error");
-        }
-        setLastActionResult("error");
-        return;
-      }
-
       const writableTargets = loadedFiles.flatMap((file) => {
-        const selectedRowIds = preview.rows
-          .filter(
-            (row) => row.willChange && row.filePath === file.path && selectedRows.has(row.key)
-          )
-          .map((row) => row.id);
         const outputPath = preview.outputPaths.get(file.path);
-        return selectedRowIds.length > 0 && outputPath
-          ? [{ file, outputPath, selectedRowIds }]
-          : [];
+        if (!file.planner.stagedRows.length || !outputPath) return [];
+        const probePath = replaceSource ? outputPath + ".bak" : outputPath;
+        return [{ file, outputPath, probePath }];
       });
 
       if (writableTargets.length === 0) {
@@ -461,7 +617,8 @@ export function useStyleEditController() {
 
       const inputConflicts = await findLoadedInputConflictKeys(
         writableTargets.map((target) => target.outputPath),
-        abort.signal
+        abort.signal,
+        replaceSource ? "replace-style" : undefined
       );
       if (abort.signal.aborted) {
         addLog(t("msg_style_cancelled"), "warn");
@@ -491,12 +648,12 @@ export function useStyleEditController() {
             if (idx >= writableTargets.length) return;
             const target = writableTargets[idx]!;
             try {
-              if (await outputPathExists(target.outputPath)) existingCount += 1;
+              if (await outputPathExists(target.probePath)) existingCount += 1;
             } catch (error) {
               if (probeFailure === null) {
                 probeFailure = t(
                   "msg_style_output_probe_error",
-                  safeFileName(target.outputPath),
+                  safeFileName(target.probePath),
                   sanitizeError(error)
                 );
               }
@@ -517,33 +674,52 @@ export function useStyleEditController() {
         return;
       }
       if (existingCount > 0) {
-        const message = t("msg_style_outputs_exist", existingCount);
+        const message = t(
+          replaceSource ? "style_backups_exist" : "msg_style_outputs_exist",
+          existingCount
+        );
         setDropError(message);
         addLog(message, "error");
         setLastActionResult("error");
         return;
       }
 
+      if (replaceSource) {
+        const paths = writableTargets.map(({ file }) => sanitizeForDialog(file.path)).join("\n");
+        const confirmed = await confirmFileChange(
+          t("style_confirm_replace", writableTargets.length) + "\n\n" + paths,
+          { action: "overwrite", t, signal: abort.signal }
+        );
+        if (!confirmed || abort.signal.aborted) {
+          setLastActionResult("cancelled");
+          return;
+        }
+      }
+      const completed = new Set<string>();
       setProgress({ processed: 0, total: writableTargets.length });
-      addLog(t("msg_style_start", writableTargets.length, effectiveSelectedCount), "info");
+      addLog(t("msg_style_start", writableTargets.length, stagedCount), "info");
       let written = 0;
       let failed = 0;
       for (let index = 0; index < writableTargets.length; index += 1) {
         if (abort.signal.aborted) break;
         const target = writableTargets[index]!;
         try {
-          const result = target.file.planner.apply(operations, target.selectedRowIds);
+          const result = target.file.planner.render();
           for (const warning of textDecodingWarnings(target.file.decoding, target.file.name, t)) {
             addLog(warning, "warn");
           }
           await writeStyleEditOutput({
             sourcePath: target.file.path,
+            ...(replaceSource && { replaceSource: true as const }),
             expectedRevision: target.file.sourceRevision,
             encodingOptions: { inputEncoding, utf8Output },
             outputPath: target.outputPath,
             content: result.content,
           });
+          completed.add(target.file.path);
           written += 1;
+          if (replaceSource)
+            addLog(t("style_backup_created", safeFileName(target.probePath)), "info");
           addLog(
             t("msg_style_written", safeFileName(target.outputPath), result.changedStyleCount),
             "success"
@@ -555,6 +731,28 @@ export function useStyleEditController() {
         setProgress({ processed: index + 1, total: writableTargets.length });
       }
 
+      if (completed.size) {
+        // A replaced source has a new revision. Remove it, and keep unfinished edits for retry.
+        const remaining = loadedFiles
+          .filter((file) => !replaceSource || !completed.has(file.path))
+          .map((file) =>
+            completed.has(file.path) ? { ...file, planner: file.planner.reset() } : file
+          );
+        setLoadedFiles(remaining);
+        if (replaceSource) {
+          setStyleFiles(
+            remaining.length
+              ? {
+                  filePaths: remaining.map((file) => file.path),
+                  fileNames: remaining.map((file) => file.name),
+                }
+              : null
+          );
+          if (completed.size === writableTargets.length) setReplaceSource(false);
+        }
+        setHistory([]);
+        clearRowSelection();
+      }
       const processed = written + failed;
       if (abort.signal.aborted && processed < writableTargets.length) {
         addLog(
@@ -587,9 +785,10 @@ export function useStyleEditController() {
     utf8Output,
     preview,
     loadedFiles,
-    selectedRows,
-    operations,
-    effectiveSelectedCount,
+    replaceSource,
+    stagedCount,
+    clearRowSelection,
+    setStyleFiles,
     findLoadedInputConflictKeys,
     addLog,
     t,
@@ -610,20 +809,27 @@ export function useStyleEditController() {
     setLastActionResult(null);
   }, []);
 
-  const clearRowSelection = useCallback(() => {
-    setExcludedRows(new Set(preview.rows.map((row) => row.key)));
-    setLastActionResult(null);
-  }, [preview.rows]);
-
   const requestCancel = useCallback(() => {
     abortRef.current?.abort();
   }, []);
 
   const tabStatus = useMemo<Status>(() => {
-    if (fileCount === 0) return { kind: "idle", message: t("status_style_idle") };
+    if (fileCount === 0 && lastActionResult !== "success")
+      return { kind: "idle", message: t("status_style_idle") };
     if (analyzing) return { kind: "busy", message: t("status_style_analyzing") };
     if (writing) {
       return { kind: "busy", message: t("status_style_busy"), progress: progress ?? undefined };
+    }
+    if (lastActionResult === "success") return { kind: "done", message: t("status_style_done") };
+    if (lastActionResult === "partial")
+      return { kind: "pending", message: t("status_style_partial") };
+    if (lastActionResult === "error") return { kind: "error", message: t("status_style_error") };
+    if (lastActionResult === "cancelled") {
+      return { kind: "pending", message: t("status_style_cancelled") };
+    }
+    if (lastActionResult === "noop") return { kind: "pending", message: t("status_style_noop") };
+    if (stagedCount > 0 && !writeDisabled) {
+      return { kind: "pending", message: t("style_staged", stagedCount, stagedFiles) };
     }
     if (!validation.hasEnabledOperation) {
       return { kind: "pending", message: t("status_style_needs_operation") };
@@ -634,14 +840,6 @@ export function useStyleEditController() {
     if (preview.errors.size > 0) {
       return { kind: "error", message: t("status_style_preview_error") };
     }
-    if (lastActionResult === "success") return { kind: "done", message: t("status_style_done") };
-    if (lastActionResult === "partial")
-      return { kind: "pending", message: t("status_style_partial") };
-    if (lastActionResult === "error") return { kind: "error", message: t("status_style_error") };
-    if (lastActionResult === "cancelled") {
-      return { kind: "pending", message: t("status_style_cancelled") };
-    }
-    if (lastActionResult === "noop") return { kind: "pending", message: t("status_style_noop") };
     if (effectiveSelectedCount === 0) {
       return { kind: "pending", message: t("status_style_noop") };
     }
@@ -658,6 +856,9 @@ export function useStyleEditController() {
     validation.hasEnabledOperation,
     validation.valid,
     preview.errors.size,
+    stagedCount,
+    stagedFiles,
+    writeDisabled,
     effectiveSelectedCount,
     t,
   ]);
@@ -691,7 +892,20 @@ export function useStyleEditController() {
     parsedStyle,
     validation,
     preview,
-    changeableKeys,
+    groups,
+    selectGroup,
+    excludedRows,
+    staged,
+    stagedCount,
+    stagedFiles,
+    locked,
+    replaceSource,
+    setReplaceSource,
+    handleApply,
+    applyDisabled,
+    handleUndo,
+    undoDisabled: busy || !history.length,
+    handleDiscard,
     selectedRows,
     toggleRowSelection,
     selectAllRows,
@@ -701,6 +915,7 @@ export function useStyleEditController() {
     analyzing,
     writing,
     writeDisabled,
+    unapplied,
     dropActive,
     dropError,
     setDropError,
