@@ -1,15 +1,40 @@
 /**
- * Theme context provider — independent gray palette and auto / light / dark mode.
+ * Theme context provider — independent palette, display mode and interface scale.
  *
  * "auto" listens to prefers-color-scheme media query and updates
- * the resolved appearance in real time. Persists both choices independently.
+ * the resolved appearance in real time.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { ThemeContext, type ThemeMode, type ThemeAppearance, type ThemePalette } from "./useTheme";
+import {
+  DEFAULT_SCALE,
+  MAX_SCALE,
+  MIN_SCALE,
+  SCALE_STEP,
+  ThemeContext,
+  type ThemeMode,
+  type ThemeAppearance,
+  type ThemePalette,
+} from "./useTheme";
 
 // Keep the released mode key and values so upgrades retain the user's appearance.
 const STORAGE_KEY = "ssahdrify-theme";
 const PALETTE_STORAGE_KEY = "ssahdrify-palette";
+const SCALE_STORAGE_KEY = "ssahdrify-ui-scale";
+
+function isValidScale(value: number) {
+  return value >= MIN_SCALE && value <= MAX_SCALE && value % SCALE_STEP === 0;
+}
+
+function loadScale(): number {
+  try {
+    const stored = localStorage.getItem(SCALE_STORAGE_KEY);
+    const value = Number(stored);
+    if (stored === String(value) && isValidScale(value)) return value;
+  } catch {
+    // Storage may be blocked.
+  }
+  return DEFAULT_SCALE;
+}
 
 function loadMode(): ThemeMode {
   const stored = (() => {
@@ -45,6 +70,7 @@ function getSystemPreference(): ThemeAppearance {
 export default function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(loadMode);
   const [palette, setPaletteState] = useState<ThemePalette>(loadPalette);
+  const [scale, setScaleState] = useState(loadScale);
   const [systemPref, setSystemPref] = useState<ThemeAppearance>(getSystemPreference);
 
   const setMode = useCallback((next: ThemeMode) => {
@@ -62,6 +88,16 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(PALETTE_STORAGE_KEY, next);
     } catch {
       // Keep the live palette even when persistence is unavailable.
+    }
+  }, []);
+
+  const setScale = useCallback((next: number) => {
+    if (!isValidScale(next)) return;
+    setScaleState(next);
+    try {
+      localStorage.setItem(SCALE_STORAGE_KEY, String(next));
+    } catch {
+      // Keep the live scale even when persistence is unavailable.
     }
   }, []);
 
@@ -91,9 +127,14 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute("data-palette", palette);
   }, [appearance, palette]);
 
+  useLayoutEffect(() => {
+    // File confirmations mount directly under body, outside the React root.
+    document.documentElement.style.setProperty("--ui-scale", String(scale / 100));
+  }, [scale]);
+
   const contextValue = useMemo(
-    () => ({ mode, appearance, palette, setMode, setPalette }),
-    [mode, appearance, palette, setMode, setPalette]
+    () => ({ mode, appearance, palette, scale, setMode, setPalette, setScale }),
+    [mode, appearance, palette, scale, setMode, setPalette, setScale]
   );
 
   return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;

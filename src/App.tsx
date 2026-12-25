@@ -8,6 +8,8 @@ import StyleEdit from "./features/style-edit/StyleEdit";
 import FontCacheDriftModal from "./features/font-embed/FontCacheDriftModal";
 import { useI18n } from "./i18n/useI18n";
 import AppearanceMenu from "./theme/AppearanceMenu";
+import { useTheme } from "./theme/useTheme";
+import { handleAppKeyDown, handleSelectWheel } from "./lib/app-input";
 import { useStatus, type StatusTab } from "./lib/StatusContext";
 import { resolveAppModalVisibility } from "./lib/modal-coordination";
 import { TAB_LABEL_KEYS } from "./lib/tab-labels";
@@ -40,6 +42,7 @@ function App() {
   const [activeTab, setActiveTab] = useState<Tab>("hdr");
   const tabButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { t, lang, setLang } = useI18n();
+  const { scale, setScale } = useTheme();
   const { statuses } = useStatus();
   const currentStatus = statuses[activeTab];
   // Resolve the Tauri window handle once — doing this at module scope would
@@ -185,6 +188,35 @@ function App() {
 
   const modalVisibility = resolveAppModalVisibility(showCacheModal, licensesOpen);
 
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (showCacheModal || licensesOpen) return;
+      handleAppKeyDown(event, {
+        scale,
+        setScale,
+        busy: currentStatus.kind === "busy",
+        switchTab(index) {
+          const tab = tabButtonRefs.current[index];
+          tab?.click();
+          tab?.focus();
+        },
+        openFiles() {
+          document
+            .getElementById(`panel-${activeTab}`)
+            ?.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Control+O"]:enabled')
+            ?.click();
+        },
+      });
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [activeTab, currentStatus.kind, licensesOpen, scale, setScale, showCacheModal]);
+
+  useEffect(() => {
+    document.addEventListener("wheel", handleSelectWheel, { passive: false });
+    return () => document.removeEventListener("wheel", handleSelectWheel);
+  }, []);
+
   return (
     <div className="stage">
       <div className="window">
@@ -221,8 +253,8 @@ function App() {
             aria-label={t("titlebar_minimize")}
             title={t("titlebar_minimize")}
           >
-            <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
-              <path stroke="currentColor" d="M2 6h8" />
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path stroke="currentColor" strokeWidth="1.5" d="M2 8h12" />
             </svg>
           </button>
           <button
@@ -231,8 +263,8 @@ function App() {
             aria-label={t("titlebar_maximize")}
             title={t("titlebar_maximize")}
           >
-            <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
-              <rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor" />
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.5" />
             </svg>
           </button>
           <button
@@ -241,8 +273,8 @@ function App() {
             aria-label={t("titlebar_close")}
             title={t("titlebar_close")}
           >
-            <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
-              <path stroke="currentColor" d="M3 3l6 6M9 3l-6 6" />
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path stroke="currentColor" strokeWidth="1.5" d="M2.5 2.5l11 11M13.5 2.5l-11 11" />
             </svg>
           </button>
         </div>
@@ -325,6 +357,8 @@ function App() {
                 tabIndex={activeTab === tab.id ? 0 : -1}
                 aria-selected={activeTab === tab.id}
                 aria-controls={`panel-${tab.id}`}
+                aria-keyshortcuts={`Control+${i + 1}`}
+                title={`${t(tab.labelKey)} (Ctrl+${i + 1})`}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, i)}
                 className="tab"
@@ -389,7 +423,9 @@ function App() {
         {/* ── Footer ──────────────────────────────── */}
         <footer className="app-footer">
           <span className={`dot ${currentStatus.kind}`} aria-hidden="true" />
-          <span>{currentStatus.message || t("footer_ready")}</span>
+          <span className="footer-message" title={currentStatus.message || undefined}>
+            {currentStatus.message || t("footer_ready")}
+          </span>
           {currentStatus.progress && currentStatus.progress.total > 0 && (
             <span className="footer-progress" aria-live="polite">
               {currentStatus.progress.processed}/{currentStatus.progress.total}

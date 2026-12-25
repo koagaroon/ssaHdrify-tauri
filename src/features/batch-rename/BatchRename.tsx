@@ -258,6 +258,8 @@ export default function BatchRename() {
         )}
         <button
           onClick={handlePickFiles}
+          title={`${t("btn_select_rename_inputs")} (Ctrl+O)`}
+          aria-keyshortcuts="Control+O"
           disabled={busy}
           className="flex-none px-5 rounded-lg font-medium text-sm transition-colors"
           style={{

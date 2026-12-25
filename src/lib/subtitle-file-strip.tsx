@@ -177,6 +177,8 @@ export function renderSubtitleFileStrip({
       <button
         type="button"
         onClick={onSelectFiles}
+        title={`${selectLabel} (Ctrl+O)`}
+        aria-keyshortcuts="Control+O"
         disabled={selectDisabled}
         className="flex-none px-5 rounded-lg font-medium text-sm transition-colors"
         style={{

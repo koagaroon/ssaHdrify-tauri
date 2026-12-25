@@ -1,5 +1,5 @@
 /**
- * Theme hook — an independent palette and appearance mode:
+ * Theme hook — interface scale, palette and appearance mode:
  *   "auto"  — follow the system preference via prefers-color-scheme
  *   "light" — force light
  *   "dark"  — force dark
@@ -13,11 +13,17 @@ export type ThemeMode = "auto" | "light" | "dark";
 /** What actually renders */
 export type ThemeAppearance = "light" | "dark";
 export type ThemePalette = "cool" | "warm";
+export const MIN_SCALE = 90;
+export const MAX_SCALE = 150;
+export const DEFAULT_SCALE = 100;
+export const SCALE_STEP = 10;
 
 export interface ThemeContextValue {
   mode: ThemeMode;
   appearance: ThemeAppearance;
   palette: ThemePalette;
+  scale: number;
+  setScale: (scale: number) => void;
   setMode: (mode: ThemeMode) => void;
   setPalette: (palette: ThemePalette) => void;
 }
@@ -26,6 +32,8 @@ export const ThemeContext = createContext<ThemeContextValue>({
   mode: "light",
   appearance: "light",
   palette: "cool",
+  scale: DEFAULT_SCALE,
+  setScale: () => {},
   setMode: () => {},
   setPalette: () => {},
 });

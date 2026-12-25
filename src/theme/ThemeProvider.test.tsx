@@ -63,6 +63,7 @@ vi.mock("react", async (importOriginal) => {
 
 const stored = new Map<string, string>();
 const attributes = new Map<string, string>();
+const setCssProperty = vi.fn();
 const listeners = new Set<(event: MediaQueryListEvent) => void>();
 const storage = {
   getItem: vi.fn((key: string) => stored.get(key) ?? null),
@@ -140,6 +141,7 @@ beforeEach(() => {
   vi.stubGlobal("document", {
     documentElement: {
       setAttribute: (name: string, value: string) => attributes.set(name, value),
+      style: { setProperty: setCssProperty },
     },
   });
 });
@@ -227,6 +229,46 @@ describe("appearance settings across an upgrade", () => {
     expectAppearance(changeSystemAppearance(true), "light", "warm", "light");
     renderProvider().setMode("auto");
     expectAppearance(renderProvider(), "auto", "warm", "dark");
+  });
+});
+
+describe("interface scale", () => {
+  it("restores the scale separately from mode and palette, including both endpoints", () => {
+    stored.set("ssahdrify-theme", "dark");
+    stored.set("ssahdrify-palette", "warm");
+    expect(renderProvider().scale).toBe(100);
+    expect(setCssProperty).toHaveBeenLastCalledWith("--ui-scale", "1");
+    expect(storage.setItem).not.toHaveBeenCalled();
+
+    for (const value of [90, 120, 150, 100]) {
+      renderProvider().setScale(value);
+      expect(renderProvider().scale).toBe(value);
+      expect(storage.setItem).toHaveBeenLastCalledWith("ssahdrify-ui-scale", String(value));
+      const restored = restartProvider();
+      expect(restored.scale).toBe(value);
+      expectAppearance(restored, "dark", "warm", "dark");
+      expect(setCssProperty).toHaveBeenLastCalledWith("--ui-scale", String(value / 100));
+    }
+  });
+
+  it.each(["80", "160", "95", "", "150%", "1e2", "NaN"])(
+    "rejects invalid saved scale %j without overwriting it on startup",
+    (value) => {
+      stored.set("ssahdrify-ui-scale", value);
+      expect(renderProvider().scale).toBe(100);
+      expect(storage.setItem).not.toHaveBeenCalled();
+    }
+  );
+
+  it("keeps the live scale within bounds even if reading or writing preferences fails", () => {
+    storage.getItem.mockImplementation(() => { throw new Error("Storage denied"); });
+    storage.setItem.mockImplementation(() => { throw new Error("Storage denied"); });
+    expect(renderProvider().scale).toBe(100);
+    renderProvider().setScale(150);
+    renderProvider().setScale(160);
+    renderProvider().setScale(80);
+    expect(renderProvider().scale).toBe(150);
+    expect(setCssProperty).toHaveBeenLastCalledWith("--ui-scale", "1.5");
   });
 });
 

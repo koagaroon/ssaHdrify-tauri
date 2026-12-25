@@ -11,6 +11,16 @@ export type Lang = (typeof LANGS)[number];
 type StringEntry = Record<Lang, string>;
 
 export const strings = {
+  appearance_scale: { en: "Interface scale", zh: "界面缩放" },
+  scale_decrease: { en: "Zoom out", zh: "缩小界面" },
+  scale_increase: { en: "Zoom in", zh: "放大界面" },
+  scale_reset: { en: "Reset to 100%", zh: "恢复到 100%" },
+  shortcut_open: { en: "Select files", zh: "选择文件" },
+  shortcut_tab: { en: "Switch tabs", zh: "切换选项卡" },
+  shortcut_wheel: {
+    en: "Focus a dropdown and scroll over it to change the selection.",
+    zh: "下拉框获得焦点后，将鼠标移到框上，滚动滚轮即可切换选项。",
+  },
   // ── App Shell ───────────────────────────────────────────
   app_title: { en: "SSA HDRify", zh: "SSA HDRify" },
   app_tagline: { en: "HDR subtitle toolkit", zh: "HDR 字幕工具箱" },

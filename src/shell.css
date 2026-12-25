@@ -62,10 +62,16 @@
 }
 
 /* ── Stage — opaque surface filling the OS window ──────── */
+.stage,
+.file-confirm {
+  zoom: var(--ui-scale, 1);
+}
+
 .stage {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: stretch;
   position: relative;
   overflow: hidden;
@@ -74,6 +80,7 @@
 
 /* ── Window ────────────────────────────────────────────── */
 .window {
+  container-type: size;
   width: 100%;
   height: 100%;
   background: var(--bg-app);
@@ -270,7 +277,10 @@
   top: calc(100% + 8px);
   right: 0;
   width: 284px;
-  max-width: calc(100vw - 36px);
+  max-width: calc(100cqw - 36px);
+  max-height: calc(100cqh - 106px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -296,6 +306,62 @@
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
+}
+
+.scale-options {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 5px 8px;
+  text-align: center;
+}
+
+.scale-options button {
+  padding: 5px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scale-options button:disabled {
+  color: var(--text-muted);
+  border-color: var(--border-light);
+  cursor: default;
+}
+
+.scale-options button:hover:enabled {
+  background: var(--bg-hover);
+}
+
+.scale-options button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.shortcut-hints {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 8px;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.shortcut-hints p {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
+}
+
+.appearance-menu kbd {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .palette-options,
@@ -459,10 +525,8 @@
   color: var(--text-secondary);
 }
 
-/* Five feature tabs still fit the default 960 px window. Compress the
-   inter-tab gap at the supported 640 px minimum instead of allowing the
-   appended Style Edit tab to disappear beyond the header. */
-@media (width <= 720px) {
+/* Size the header against the scaled workspace, even at 640 × 480. */
+@container (width <= 720px) {
   .tabs {
     gap: 10px;
   }
@@ -470,6 +534,27 @@
   .tab {
     gap: 5px;
     font-size: 12px;
+  }
+}
+
+@container (width <= 580px) {
+  .app-header {
+    padding: 8px 10px 0;
+    gap: 4px;
+  }
+
+  .tabs {
+    gap: 2px 4px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .tab-index {
+    display: none;
+  }
+
+  .tab {
+    padding: 5px 0 7px;
   }
 }
 
@@ -481,6 +566,18 @@
   padding: 12px 18px 10px;
   position: relative;
   z-index: 1;
+}
+
+/* Keep dense file rows and table columns reachable by scrolling the work
+   area. The tab bar, status and zoom controls stay in view. */
+.app-main > [role="tabpanel"] {
+  min-width: 580px;
+}
+
+/* The font-source dialog lives inside its tab. Keep the header from
+   covering its controls or accepting a click through its backdrop. */
+.app-main:has([aria-hidden="false"] .modal-scrim) {
+  z-index: 11;
 }
 
 /* ── Footer — status line ────────────────────────────────── */
@@ -507,6 +604,13 @@
   flex-shrink: 0;
   background: var(--text-muted);
   transition: background-color 0.2s;
+}
+
+.footer-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Keep status color on the dot; idle has the default neutral tone. */
@@ -1708,6 +1812,7 @@
   background: color-mix(in srgb, var(--bg-app) 55%, transparent);
   backdrop-filter: blur(8px);
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   z-index: 50;
   animation: modal-fade-in 0.15s ease-out;
@@ -1885,7 +1990,7 @@
 
 /* ── About and license notices ─────────────────────────── */
 .licenses-modal {
-  width: min(720px, calc(100vw - 32px));
+  width: min(720px, calc(100% - 32px));
 }
 
 .licenses-body {
