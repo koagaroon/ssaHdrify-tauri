@@ -227,9 +227,15 @@ pub async fn safe_find_selected_input_conflicts(
     app: tauri::AppHandle,
     input_paths: Vec<String>,
     output_paths: Vec<String>,
+    replacing_style_sources: Option<bool>,
 ) -> Result<Vec<String>, String> {
     run_blocking_command("safe_find_selected_input_conflicts", move || {
-        crate::safe_io::safe_find_selected_input_conflicts(app, input_paths, output_paths)
+        crate::safe_io::safe_find_selected_input_conflicts(
+            app,
+            input_paths,
+            output_paths,
+            replacing_style_sources.unwrap_or(false),
+        )
     })
     .await
 }
@@ -255,6 +261,7 @@ pub async fn safe_write_style_edit_output(
     output_path: String,
     content: String,
     encoding_options: Option<crate::safe_io::StyleEncodingOptions>,
+    replace_source: Option<bool>,
 ) -> Result<(), String> {
     run_blocking_command("safe_write_style_edit_output", move || {
         crate::safe_io::safe_write_style_edit_output(
@@ -264,6 +271,7 @@ pub async fn safe_write_style_edit_output(
             output_path,
             content,
             encoding_options,
+            replace_source.unwrap_or(false),
         )
     })
     .await
