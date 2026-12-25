@@ -4,13 +4,20 @@ import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
 import { DropErrorBanner } from "../../lib/DropErrorBanner";
 import { renderSubtitleFileStrip } from "../../lib/subtitle-file-strip";
 import { sanitizeForDialog } from "../../lib/dedup-helpers";
-import {
-  fontSelectionKey,
-  useFontEmbedController,
-  type FontEmbedProps,
-} from "./useFontEmbedController";
+import { fontSelectionKey, useFontEmbedController } from "./useFontEmbedController";
+import FontCacheNotice from "./FontCacheNotice";
 
-export default function FontEmbed(props: FontEmbedProps) {
+interface FontEmbedProps {
+  active: boolean;
+  cacheReviewOpen: boolean;
+  onCacheReviewChange: (open: boolean) => void;
+}
+
+export default function FontEmbed({
+  active,
+  cacheReviewOpen,
+  onCacheReviewChange,
+}: FontEmbedProps) {
   const {
     t,
     inputEncoding,
@@ -27,7 +34,7 @@ export default function FontEmbed(props: FontEmbedProps) {
     dropActive,
     dropError,
     setDropError,
-    cacheUnavailable,
+    reanalyzeWithSources,
     outputMode,
     setOutputMode,
     chosenOutputDir,
@@ -64,7 +71,7 @@ export default function FontEmbed(props: FontEmbedProps) {
     logs,
     clearLogs,
     logScrollRef,
-  } = useFontEmbedController(props);
+  } = useFontEmbedController();
 
   return (
     <div className="space-y-4">
@@ -97,11 +104,17 @@ export default function FontEmbed(props: FontEmbedProps) {
         disabled={analyzing || embedding || sourceLocked}
       />
 
-      {cacheUnavailable && (
-        <p className="text-xs ml-1" role="status" style={{ color: "var(--text-secondary)" }}>
-          {t("font_cache_unavailable_banner")}
-        </p>
-      )}
+      <FontCacheNotice
+        active={active}
+        open={cacheReviewOpen}
+        disabled={analyzing || embedding || sourceLocked || sourceModalOpen}
+        onOpenChange={(open) => {
+          if (open && !canStartSourceMutation()) return;
+          handleScanStateChange(open);
+          onCacheReviewChange(open);
+        }}
+        onChanged={reanalyzeWithSources}
+      />
 
       {/* Drop hint when idle */}
       {fileCount === 0 && !dropError && (

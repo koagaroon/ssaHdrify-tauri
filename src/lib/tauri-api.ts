@@ -572,8 +572,8 @@ export interface FontCacheStatus {
   /** True when the cache file is loaded and lookups will work. */
   available: boolean;
   /** True when the file on disk has a schema version different from this build.
-   *  Mutually exclusive with `available`. The drift modal renders a "rebuild
-   *  required" path in this state — `clearFontCache` is the recovery action. */
+   *  Mutually exclusive with `available`. Font Embed offers an optional
+   *  cache reset in this state. */
   schemaMismatch: boolean;
   /** Absolute path to the cache file. Always populated post-init. */
   path: string;

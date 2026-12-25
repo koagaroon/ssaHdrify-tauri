@@ -6,13 +6,13 @@ describe("app modal coordination", () => {
     expect(resolveAppModalVisibility(false, false)).toEqual({ cache: false, licenses: false });
   });
 
-  it("defers an asynchronous cache prompt until Licenses closes", () => {
+  it("keeps the license dialog in front of a requested cache review", () => {
     expect(resolveAppModalVisibility(false, true)).toEqual({ cache: false, licenses: true });
     expect(resolveAppModalVisibility(true, true)).toEqual({ cache: false, licenses: true });
     expect(resolveAppModalVisibility(true, false)).toEqual({ cache: true, licenses: false });
   });
 
-  it("gives an already-pending cache prompt exclusive ownership", () => {
+  it("shows the cache dialog only on request", () => {
     expect(resolveAppModalVisibility(true, false)).toEqual({ cache: true, licenses: false });
   });
 });

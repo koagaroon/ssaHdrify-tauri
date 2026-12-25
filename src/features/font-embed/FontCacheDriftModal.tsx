@@ -1,166 +1,68 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import {
-  clearFontCache,
-  rescanFontCacheDrift,
-  type FontCacheDriftReport,
-  type FontCacheSkippedFolder,
-  type FontCacheStatus,
-} from "../../lib/tauri-api";
+  updateFontCache,
+  type FontCacheIssue,
+  type FontCacheResult,
+} from "../../lib/font-cache-ui-state";
 import { sanitizeError, sanitizeForDialog } from "../../lib/dedup-helpers";
 import { useModalFocusTrap } from "../../lib/useModalFocusTrap";
 import { useI18n } from "../../i18n/useI18n";
 
 interface Props {
-  /** True when the parent has detected drift OR a schema mismatch and
-   *  wants the user to choose. Modal stays mounted while open=true and
-   *  un-mounts when the parent flips it to false. */
-  open: boolean;
-  /** Latest cache status. `schemaMismatch=true` puts the modal into
-   *  "rebuild required" mode (only Clear cache is offered). */
-  status: FontCacheStatus | null;
-  /** Drift report. Empty when status.schemaMismatch is true (no cache to
-   *  diff against). At least one of `modified` / `removed` is non-empty
-   *  when the modal is shown for drift. */
-  drift: FontCacheDriftReport | null;
-  /** "Use as-is" — also fires on Esc / scrim / ✕. Cache stays as-is;
-   *  embed will use stale entries until next launch's drift check. */
+  issue: FontCacheIssue;
   onClose: () => void;
-  /** Fires when Rescan completes successfully. Parent should re-run
-   *  detect_drift and clear `drift` state. The modal stays mounted
-   *  showing the "Rescanned N font sources" success line until the user
-   *  dismisses (X / scrim / Use as-is) — auto-close was dropped so
-   *  the result count stays visible. */
-  onRescanComplete: () => void;
-  /** Fires when Clear completes successfully. Parent should re-run
-   *  open_font_cache to refresh status. Modal stays open showing
-   *  the "Font cache cleared" success line until user dismisses
-   *  (same as onRescanComplete). */
-  onClearComplete: () => void;
+  onComplete: (outcome: FontCacheResult) => void;
 }
 
-export default function FontCacheDriftModal({
-  open,
-  status,
-  drift,
-  onClose,
-  onRescanComplete,
-  onClearComplete,
-}: Props): React.ReactElement | null {
+export default function FontCacheDriftModal({ issue, onClose, onComplete }: Props) {
   const { t } = useI18n();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Single mutex across both async actions. Either both buttons are
-  // enabled or both are disabled; never one-but-not-the-other.
-  const [working, setWorking] = useState<null | "rescanning" | "clearing">(null);
-  // React state updates become visible on the next render. This ref is the
-  // synchronous gate that closes the same-tick double-click window before
-  // either button has re-rendered as disabled.
-  const busyRef = useRef(false);
+  const [working, setWorking] = useState<"clear" | "rescan" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Surface the post-op success message inline rather than auto-closing
-  // silently — the i18n strings font_cache_rescan_done /
-  // font_cache_cleared exist precisely so the user sees what happened.
-  // null while the modal is in pre-op or working state.
-  const [doneMessage, setDoneMessage] = useState<string | null>(null);
-  // Phase-2 skipped font sources from the last rescan. Rendered as a
-  // partial-success block beneath the doneMessage so the user knows
-  // which sources couldn't be refreshed (Rust attempts fail-closed eviction;
-  // an eviction failure is included in the row's reason).
-  const [skippedFolders, setSkippedFolders] = useState<FontCacheSkippedFolder[]>([]);
-
-  // INVARIANT: `requestClose` MUST NOT call onClose while an operation is
-  // in flight. When idle, close; when a rescan/clear is in flight, swallow
-  // Escape / scrim / close clicks so an active Tauri command is never orphaned.
+  // Lock immediately, before React disables the buttons on the next render.
+  const busyRef = useRef(false);
   const requestClose = useCallback(() => {
-    if (busyRef.current) return;
-    onClose();
+    if (!busyRef.current) onClose();
   }, [onClose]);
 
   useModalFocusTrap({
-    open,
+    open: true,
     dialogRef,
     initialFocusRef: closeButtonRef,
     onEscape: requestClose,
   });
 
-  const handleRescan = useCallback(async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    // Reset transient states at entry — a prior op's doneMessage or
-    // skipped list would otherwise persist next to the in-progress
-    // "Rescanning…" banner until rescan finishes.
-    setError(null);
-    setDoneMessage(null);
-    setSkippedFolders([]);
-    setWorking("rescanning");
-    try {
-      const result = await rescanFontCacheDrift();
-      setDoneMessage(t("font_cache_rescan_done", result.modifiedRescanned, result.removedEvicted));
-      setSkippedFolders(result.skipped);
-      onRescanComplete();
-    } catch (e) {
-      // BiDi parity — Rust IPC errors can interpolate attacker-influenced
-      // folder paths.
-      // sanitizeForDialog strips BiDi / zero-width controls so a
-      // U+202E in a drifted folder path can't reverse the surrounding
-      // error banner text.
-      setError(sanitizeError(e));
-    } finally {
-      busyRef.current = false;
-      setWorking(null);
-    }
-  }, [onRescanComplete, t]);
-
-  const handleClear = useCallback(async () => {
+  async function run(action: "clear" | "rescan") {
     if (busyRef.current) return;
     busyRef.current = true;
     setError(null);
-    setDoneMessage(null);
-    setSkippedFolders([]);
-    setWorking("clearing");
+    setWorking(action);
+    let outcome: FontCacheResult;
     try {
-      await clearFontCache();
-      setDoneMessage(t("font_cache_cleared"));
-      onClearComplete();
+      outcome = await updateFontCache(action);
     } catch (e) {
-      // Same BiDi reason as handleRescan above.
       setError(sanitizeError(e));
-    } finally {
       busyRef.current = false;
       setWorking(null);
+      return;
     }
-  }, [onClearComplete, t]);
+    onComplete(outcome);
+  }
 
-  // Reset transient state on every open=false→true transition. App.tsx
-  // currently mounts/unmounts the modal so this is defense for a future
-  // refactor that keeps it mounted — without this, a stale doneMessage
-  // from a prior open would leak into the next drift report.
-  useEffect(() => {
-    // Do not let a delayed open-transition effect erase the visual working
-    // state after an unusually fast first click; busyRef is already the
-    // synchronous source of truth for that operation.
-    if (open && !busyRef.current) {
-      setError(null);
-      setDoneMessage(null);
-      setSkippedFolders([]);
-      setWorking(null);
-    }
-  }, [open]);
-
-  if (!open) return null;
-
-  const schemaMismatch = status?.schemaMismatch === true;
+  const schemaMismatch = issue.kind === "incompatible";
+  const drift = issue.kind === "changed" ? issue.drift : null;
   const modifiedCount = drift?.modified.length ?? 0;
   const removedCount = drift?.removed.length ?? 0;
   const totalChanged = modifiedCount + removedCount;
   const closeLabel =
-    working === "rescanning"
+    working === "rescan"
       ? t("font_cache_close_busy_rescan")
-      : working === "clearing"
+      : working === "clear"
         ? t("font_cache_close_busy_clear")
-        : t("font_cache_drift_btn_use_as_is");
+        : t(schemaMismatch ? "btn_cancel" : "font_cache_drift_btn_use_as_is");
 
   return (
     <div
@@ -309,60 +211,8 @@ export default function FontCacheDriftModal({
               aria-live="polite"
               style={{ marginTop: "0.5rem", color: "var(--text-primary)" }}
             >
-              {working === "rescanning" ? t("font_cache_rescanning") : t("font_cache_clearing")}
+              {working === "rescan" ? t("font_cache_rescanning") : t("font_cache_clearing")}
             </p>
-          )}
-
-          {doneMessage !== null && (
-            <p
-              className="text-xs"
-              role="status"
-              aria-live="polite"
-              style={{ marginTop: "0.5rem", color: "var(--text-primary)" }}
-            >
-              {doneMessage}
-            </p>
-          )}
-
-          {skippedFolders.length > 0 && (
-            <div
-              className="text-xs"
-              role="status"
-              aria-live="polite"
-              style={{ marginTop: "0.5rem", color: "var(--text-primary)" }}
-            >
-              <div style={{ marginBottom: "0.25rem" }}>
-                {t("font_cache_rescan_skipped_label", skippedFolders.length)}
-              </div>
-              <ul
-                style={{ paddingLeft: "1rem", listStyle: "disc", color: "var(--text-secondary)" }}
-              >
-                {skippedFolders.slice(0, 8).map((sk, i) => {
-                  // Same BiDi/zero-width scrub as the modified/removed
-                  // lists above — folder paths and reason strings can both
-                  // carry attacker-influenced bytes (reason is a Rust
-                  // error message that may interpolate the folder path).
-                  // Key by index for the same sanitized-collision reason.
-                  const safeFolder = sanitizeForDialog(sk.folder);
-                  const safeReason = sanitizeForDialog(sk.reason);
-                  const scope = t(
-                    sk.scope === "recursive"
-                      ? "font_cache_source_scope_recursive"
-                      : "font_cache_source_scope_shallow"
-                  );
-                  return (
-                    <li key={i} style={{ wordBreak: "break-all" }}>
-                      <span style={{ color: "var(--text-primary)" }}>
-                        {safeFolder} ({scope})
-                      </span>
-                      {" — "}
-                      {safeReason}
-                    </li>
-                  );
-                })}
-                {skippedFolders.length > 8 && <li>… +{skippedFolders.length - 8}</li>}
-              </ul>
-            </div>
           )}
 
           {error !== null && (
@@ -377,11 +227,6 @@ export default function FontCacheDriftModal({
         </div>
 
         {/* ── Actions ── */}
-        {/* Drift mode: Rescan + Use-as-is + Clear (3 buttons).
-            Schema-mismatch mode: Clear only (1 button). The asymmetry is
-            intentional — rescan/use-as-is have no meaning when the cache
-            file's schema doesn't match this build. Keyboard tab order
-            shifts accordingly; close button (X) at top is always reachable. */}
         <div
           className="modal-body"
           style={{
@@ -394,7 +239,7 @@ export default function FontCacheDriftModal({
           {!schemaMismatch && (
             <button
               type="button"
-              onClick={handleRescan}
+              onClick={() => void run("rescan")}
               disabled={working !== null || totalChanged === 0}
               className="px-3 py-1.5 rounded text-sm"
               style={{
@@ -408,25 +253,23 @@ export default function FontCacheDriftModal({
               {t("font_cache_drift_btn_rescan")}
             </button>
           )}
-          {!schemaMismatch && (
-            <button
-              type="button"
-              onClick={requestClose}
-              disabled={working !== null}
-              className="px-3 py-1.5 rounded text-sm"
-              style={{
-                background: "transparent",
-                color: "var(--text-primary)",
-                border: "1px solid var(--border-light)",
-                cursor: working !== null ? "not-allowed" : "pointer",
-              }}
-            >
-              {t("font_cache_drift_btn_use_as_is")}
-            </button>
-          )}
           <button
             type="button"
-            onClick={handleClear}
+            onClick={requestClose}
+            disabled={working !== null}
+            className="px-3 py-1.5 rounded text-sm"
+            style={{
+              background: "transparent",
+              color: "var(--text-primary)",
+              border: "1px solid var(--border-light)",
+              cursor: working !== null ? "not-allowed" : "pointer",
+            }}
+          >
+            {t(schemaMismatch ? "btn_cancel" : "font_cache_drift_btn_use_as_is")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void run("clear")}
             disabled={working !== null}
             className="px-3 py-1.5 rounded text-sm"
             style={{

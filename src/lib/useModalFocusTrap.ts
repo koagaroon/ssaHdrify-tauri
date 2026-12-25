@@ -56,7 +56,7 @@ export function useModalFocusTrap({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // A file confirmation may open over a late-arriving cache prompt.
+      // A file confirmation can appear above a custom dialog.
       // The top-layer dialog owns Tab and Escape until it closes.
       if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape") {

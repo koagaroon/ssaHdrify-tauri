@@ -574,7 +574,7 @@
   min-width: 580px;
 }
 
-/* The font-source dialog lives inside its tab. Keep the header from
+/* The font dialogs live inside their tab. Keep the header from
    covering its controls or accepting a click through its backdrop. */
 .app-main:has([aria-hidden="false"] .modal-scrim) {
   z-index: 11;
@@ -1804,8 +1804,46 @@
 }
 
 /* ─────────────────────────────────────────────────────────────
-   MODAL — font source picker (scrim + pop + option cards)
+   Font cache notice and font dialogs
    ───────────────────────────────────────────────────────────── */
+.font-cache-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.font-cache-notice button {
+  flex: none;
+  margin-left: auto;
+  padding: 6px 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.font-cache-notice button:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.font-cache-notice button:hover:enabled {
+  background: var(--bg-hover);
+}
+
+.font-cache-notice button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .modal-scrim {
   position: fixed;
   inset: 0;
