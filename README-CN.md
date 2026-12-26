@@ -517,7 +517,7 @@ npm run build:all
 
 [v1.9.1](https://github.com/koagaroon/ssaHdrify-tauri/releases/tag/v1.9.1) 的配套源码包 `ssahdrify_v1.9.1_source.tar.gz` 解压为 `ssahdrify-v1.9.1-source/`。该版本使用 Rusty V8 150.4.0 和 glibc 数学代码。请按 [v1.9.1 的重新链接说明](https://github.com/koagaroon/ssaHdrify-tauri/blob/v1.9.1/README.md#修改-v8-数学代码并重新链接-cli--modify-v8-math-code-and-relink-the-cli) 操作。
 
-从 [发布页面](https://github.com/koagaroon/ssaHdrify-tauri/releases) 选择对应版本，下载配套源码包，解压到 Cargo 缓存所在的盘符。以 v1.11.0 为例，发布后的文件名为 `ssahdrify_v1.11.0_source.tar.gz`。`ssahdrify-v1.11.0-source/` 目录包含应用源码 `app/` 和 [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe) 源码 `rusty_v8/`，包括[固定版本的 V8](https://github.com/denoland/v8/tree/297f7771e10071f09a77a53b3d1955957e4ceca5)、`tools/win` 和其他子模块。仅下载 crates.io 的包不足以重建 V8。
+从 [发布页面](https://github.com/koagaroon/ssaHdrify-tauri/releases) 选择对应版本，下载配套源码包，解压到 Cargo 缓存所在的盘符。以 v1.11.1 为例，发布后的文件名为 `ssahdrify_v1.11.1_source.tar.gz`。`ssahdrify-v1.11.1-source/` 目录包含应用源码 `app/` 和 [Rusty V8 158.1.0](https://github.com/denoland/rusty_v8/tree/f7258fb721d8c52a96ea366a94f67c17c846fbfe) 源码 `rusty_v8/`，包括[固定版本的 V8](https://github.com/denoland/v8/tree/297f7771e10071f09a77a53b3d1955957e4ceca5)、`tools/win` 和其他子模块。仅下载 crates.io 的包不足以重建 V8。
 
 在 `rusty_v8/third_party/llvm-libc/src/` 中修改数学实现，保持 V8 接口和构建特性不变。除上述 Windows 构建环境外，还需要 Python 3、`curl`、网络连接和足够的磁盘空间。构建脚本会下载所需的工具，包括 libclang。若使用自定义 LLVM，请使用 libclang 21.1 或更高版本，并将 `LIBCLANG_PATH` 指向 `libclang.dll` 所在目录。
 
