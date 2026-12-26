@@ -3,16 +3,16 @@
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
     "src-tauri/Cargo.lock": "0a92ef7e94c9b54bac87e5da7679eff3abc0ae2fd71207508b21fea23861877a",
-    "src-tauri/Cargo.toml": "dfb8d2ebe59d2c4757bca65774345682a53fd95ee5addc39eb444a2f8d3ca355",
-    "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
+    "src-tauri/Cargo.toml": "3a83d4f53ba33008647320a4041ea1b107ad6c446cd69b31bf9c8feabedf5f6c",
+    "rust-toolchain.toml": "73c7df0b2d56455ba02d2f20b7dee9e389c8074d38aac1473e94b7af0ca55529",
     "src-tauri/sqlite-bundle.json": "209223f1aa35c26616f2876fc9e8e1d7a9df6188c2714a07e781273115e50655",
-    "scripts/native-notice-sources.json": "2ec48b6a96976848a26ee85f082a3edc2a59eac8b4a20b02b5db13d56d14dae3",
+    "scripts/native-notice-sources.json": "673b871bb69c3e1d9b6f73caeaaa53431579b154e97e6a8fae39bc247f913a3c",
     ".cargo/config": null,
     ".cargo/config.toml": null,
     "src-tauri/.cargo/config": null,
     "src-tauri/.cargo/config.toml": null
   },
-  "sha256": "8da1ab547e79c4159fca0284b8f2d6289e6138ecffa3cf3b37440b518bd74dc1",
+  "sha256": "429e7c222c48e083cdd0a19ee03ccf2fc8f8405d56789553af7895558e1338c5",
   "packages": [
     {
       "name": "adler2",

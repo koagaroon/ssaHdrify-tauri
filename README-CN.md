@@ -466,7 +466,7 @@ SSA/ASS 字幕颜色 (sRGB)
 
 - [Node.js](https://nodejs.org/) v26 长期支持版（LTS），最低 v26.15.1。
 - npm 12.2.3，由 `packageManager` 声明，持续集成（CI）会强制检查版本。
-- [Rust 工具链](https://rustup.rs/) 最低 1.100.1，与仓库锁定且经过测试的稳定工具链一致。rustup 会自动选择该版本。
+- [Rust 工具链](https://rustup.rs/) 最低 1.101.0，与仓库锁定且经过测试的稳定工具链一致。rustup 会自动选择该版本。
 - [Microsoft C++ 构建工具](https://v2.tauri.app/start/prerequisites/#windows)。安装时勾选「使用 C++ 的桌面开发」，并使用 MSVC Rust 工具链。运行图形界面还需要[下载部分](#下载)说明的 WebView2 Runtime。
 
 Node.js、npm 和 Rust 仅用于源码构建。使用发布的可执行文件不需要安装它们。

@@ -520,7 +520,7 @@ Subtitle blending, HDMI metadata negotiation and display tone mapping all affect
 
 - [Node.js](https://nodejs.org/) v26 LTS, starting at v26.15.1.
 - npm 12.2.3, declared by `packageManager` and enforced in continuous integration (CI).
-- [Rust toolchain](https://rustup.rs/) 1.100.1 minimum. This matches the pinned and tested stable toolchain, which rustup selects automatically.
+- [Rust toolchain](https://rustup.rs/) 1.101.0 minimum. This matches the pinned and tested stable toolchain, which rustup selects automatically.
 - [Microsoft C++ Build Tools](https://v2.tauri.app/start/prerequisites/#windows). Select **Desktop development with C++** in the installer and use the MSVC Rust toolchain. Running the GUI also requires the WebView2 Runtime described under [Download](#download).
 
 Node.js, npm, and Rust are only needed to build from source. Users of the released executables do not need to install them.

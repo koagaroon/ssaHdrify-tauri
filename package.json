@@ -60,13 +60,13 @@
     "globals": "^17.15.1",
     "js-base64": "^3.9.11",
     "prettier": "^3.10.3",
-    "stylelint": "^18.2.0",
+    "stylelint": "^18.3.0",
     "stylelint-config-standard": "^41.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "^8.77.0",
     "typescript7": "npm:typescript@~7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.0.4"
   }
 }
