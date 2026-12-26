@@ -689,17 +689,17 @@
       "note": "Submodule revisions are pinned by Rusty V8 commit f7258fb721d8c52a96ea366a94f67c17c846fbfe. The ICU file includes data notices; the simdutf source excerpt preserves additional BSD terms for SIMD detection. Some components are platform-specific."
     },
     {
-      "name": "Rust standard library 1.100.1",
+      "name": "Rust standard library 1.101.0",
       "files": [
         {
-          "path": "src/assets/licenses/native-sources/Rust-1.100.1-COPYRIGHT-library.html",
-          "url": "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-msvc.tar.xz",
-          "sha256": "626556344c12679d7cab2c1aa2ce80de01937b62c2c88c62f0650a469be18799",
+          "path": "src/assets/licenses/native-sources/Rust-1.101.0-COPYRIGHT-library.html",
+          "url": "https://static.rust-lang.org/dist/2026-12-24/rustc-1.101.0-x86_64-pc-windows-msvc.tar.xz",
+          "sha256": "6ff267b906703be75054cd9148037ad347f3afa78f189108e60bd9933a0e3766",
           "format": "rust-library-html"
         }
       ],
-      "rust": "1.100.1",
-      "note": "Library-focused copyright inventory extracted from rustc-1.100.1-x86_64-pc-windows-msvc/rustc/share/doc/rust/COPYRIGHT-library.html in the official compiler component (archive SHA-256: 89d7f3846c892f5c025dfbb8b9a0291895cf51c80441b9e9e4a1139b7218ea6c); includes platform-specific library code. Compiler-only notices are not used as a substitute."
+      "rust": "1.101.0",
+      "note": "Library-focused copyright inventory extracted from rustc-1.101.0-x86_64-pc-windows-msvc/rustc/share/doc/rust/COPYRIGHT-library.html in the official compiler component (archive SHA-256: 53cc02e86e43f2c41a73a12f4e585ba17421cb3dab492c88cf92152d0a74ac6e); includes platform-specific library code. Compiler-only notices are not used as a substitute."
     }
   ]
 }
