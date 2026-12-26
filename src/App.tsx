@@ -5,7 +5,6 @@ import TimingShift from "./features/timing-shift/TimingShift";
 import FontEmbed from "./features/font-embed/FontEmbed";
 import BatchRename from "./features/batch-rename/BatchRename";
 import StyleEdit from "./features/style-edit/StyleEdit";
-import FontCacheDriftModal from "./features/font-embed/FontCacheDriftModal";
 import { useI18n } from "./i18n/useI18n";
 import AppearanceMenu from "./theme/AppearanceMenu";
 import { useTheme } from "./theme/useTheme";
@@ -13,13 +12,6 @@ import { handleAppKeyDown, handleSelectWheel } from "./lib/app-input";
 import { useStatus, type StatusTab } from "./lib/StatusContext";
 import { resolveAppModalVisibility } from "./lib/modal-coordination";
 import { TAB_LABEL_KEYS } from "./lib/tab-labels";
-import { completeFontCacheProbe } from "./lib/font-cache-ui-state";
-import {
-  openFontCache,
-  detectFontCacheDrift,
-  type FontCacheStatus,
-  type FontCacheDriftReport,
-} from "./lib/tauri-api";
 import "./shell.css";
 
 // Lazy-load the offline third-party notices modal (~5.4 MB of embedded npm +
@@ -62,100 +54,7 @@ function App() {
   const [licensesOpen, setLicensesOpen] = useState(false);
   const [licensesMounted, setLicensesMounted] = useState(false);
 
-  // Persistent font cache (#5): launch-time drift check. Probe the
-  // cache, and if it exists with drift OR with a schema mismatch,
-  // surface the FontCacheDriftModal so the user picks rescan / use
-  // as-is / clear. cacheChecked is latched only by a live completed
-  // effect instance: React StrictMode cancels its first development
-  // setup, and that cancelled setup must not suppress the second one.
-  const [cacheStatus, setCacheStatus] = useState<FontCacheStatus | null>(null);
-  const [cacheProbeFailed, setCacheProbeFailed] = useState(false);
-  const [cacheDrift, setCacheDrift] = useState<FontCacheDriftReport | null>(null);
   const [showCacheModal, setShowCacheModal] = useState(false);
-  const cacheChecked = useRef(false);
-
-  useEffect(() => {
-    if (cacheChecked.current) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const status = await openFontCache();
-        if (cancelled) return;
-        setCacheStatus(status);
-        setCacheProbeFailed(false);
-        if (status.schemaMismatch) {
-          // Empty drift: cache file is unreadable, modal renders the
-          // rebuild-required path (Clear cache button only).
-          // dropped a redundant `if (cancelled)
-          // return` here — JS is single-threaded and no await fires
-          // between the initial post-`openFontCache` cancel check
-          // (line above) and these setters. React's setState is
-          // synchronous-schedule; it doesn't yield mid-call.
-          setCacheDrift({ added: [], modified: [], removed: [] });
-          setShowCacheModal(true);
-          return;
-        }
-        if (!status.available) {
-          // Init failed for a non-schema reason (logged Rust-side).
-          // Nothing actionable to surface; fall back to system fonts.
-          return;
-        }
-        try {
-          const drift = await detectFontCacheDrift();
-          if (cancelled) return;
-          setCacheDrift(drift);
-          if (drift.modified.length > 0 || drift.removed.length > 0) {
-            setShowCacheModal(true);
-          }
-        } catch (e) {
-          if (!cancelled) {
-            console.warn("Font cache drift check failed; cached fonts remain available:", e);
-          }
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setCacheStatus(null);
-          setCacheProbeFailed(true);
-          console.warn("Font cache unavailable at launch; embed will use system fonts only:", e);
-        }
-      } finally {
-        completeFontCacheProbe(cacheChecked, cancelled);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleCacheModalClose = useCallback(() => {
-    setShowCacheModal(false);
-  }, []);
-
-  // Re-probe the cache instead of synthesizing the post-op state from
-  // assumptions about what the Rust commands did. The probe is cheap
-  // (one SQL query) and the rebuilt state is authoritative — avoids
-  // tightly coupling the UI to internal command behavior, and closes
-  // tiny race windows where another command mutated state in parallel.
-  const refreshCacheStatus = useCallback(async () => {
-    try {
-      const status = await openFontCache();
-      setCacheStatus(status);
-      setCacheProbeFailed(false);
-    } catch (e) {
-      setCacheStatus(null);
-      setCacheProbeFailed(true);
-      console.warn("Font cache status re-probe failed; embed will use system fonts only:", e);
-    }
-  }, []);
-
-  // Rescan and Clear converge to the same post-op state from the
-  // parent's perspective (drift cleared, status re-probed); the modal
-  // distinguishes them via its own working / doneMessage state. One
-  // shared callback wired to both modal props.
-  const handleCacheActionComplete = useCallback(() => {
-    setCacheDrift({ added: [], modified: [], removed: [] });
-    void refreshCacheStatus();
-  }, [refreshCacheStatus]);
 
   const handleLicensesPreload = useCallback(() => {
     void loadAboutLicensesModal();
@@ -406,7 +305,11 @@ function App() {
             aria-hidden={activeTab !== "fonts"}
             style={{ display: activeTab === "fonts" ? "block" : "none" }}
           >
-            <FontEmbed cacheStatus={cacheStatus} cacheProbeFailed={cacheProbeFailed} />
+            <FontEmbed
+              active={activeTab === "fonts"}
+              cacheReviewOpen={modalVisibility.cache}
+              onCacheReviewChange={setShowCacheModal}
+            />
           </div>
           <div
             id="panel-rename"
@@ -461,14 +364,6 @@ function App() {
         </footer>
       </div>
 
-      <FontCacheDriftModal
-        open={modalVisibility.cache}
-        status={cacheStatus}
-        drift={cacheDrift}
-        onClose={handleCacheModalClose}
-        onRescanComplete={handleCacheActionComplete}
-        onClearComplete={handleCacheActionComplete}
-      />
       {(licensesMounted || modalVisibility.licenses) && (
         <Suspense fallback={null}>
           <AboutLicensesModal open={modalVisibility.licenses} onClose={handleLicensesClose} />

@@ -1,6 +1,15 @@
-import { createElement, type ErrorInfo, type ReactElement, type ReactNode } from "react";
+import {
+  createElement,
+  type ComponentProps,
+  type ErrorInfo,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import FontCacheNotice from "../features/font-embed/FontCacheNotice";
+import FontCacheDriftModal from "../features/font-embed/FontCacheDriftModal";
+import * as cacheApi from "./tauri-api";
 import AppErrorBoundary from "../AppErrorBoundary";
 import I18nProvider from "../i18n/I18nProvider";
 import type { I18nContextValue } from "../i18n/useI18n";
@@ -22,6 +31,7 @@ const hooks = vi.hoisted(() => ({
 
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
+  useId: () => "review-title",
   useState: (initial: unknown) => {
     const idx = hooks.stateCursor++;
     if (!(idx in hooks.values)) {
@@ -330,5 +340,119 @@ describe("NumberInput, PreviewTable, and NitViz", () => {
     )!;
     (preset203.props.onClick as () => void)();
     expect(onChange).toHaveBeenLastCalledWith(203);
+  });
+});
+
+describe("Font Embed cache review", () => {
+  const ready = { available: true, schemaMismatch: false, path: "cache.sqlite" };
+  const incompatible = { ...ready, available: false, schemaMismatch: true };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  function setup() {
+    let open = false;
+    const onOpenChange = vi.fn((next: boolean) => {
+      open = next;
+    });
+    const onChanged = vi.fn(async () => {});
+    function render(active = true) {
+      hooks.stateCursor = 0;
+      hooks.refCursor = 0;
+      const notice = FontCacheNotice({ active, open, disabled: open, onOpenChange, onChanged });
+      const modal = walkElements(notice).find((el) => el.type === FontCacheDriftModal);
+      const dialog = modal
+        ? FontCacheDriftModal(modal.props as unknown as ComponentProps<typeof FontCacheDriftModal>)
+        : null;
+      flushEffects();
+      return { notice, dialog };
+    }
+    return { render, onOpenChange, onChanged };
+  }
+
+  function click(node: ReactNode, label: string) {
+    const button = walkElements(node).find(
+      (el) => el.type === "button" && el.props.children === label
+    );
+    expect(button, label).toBeDefined();
+    expect(button!.props.disabled).not.toBe(true);
+    (button!.props.onClick as () => void)();
+  }
+
+  it("defers review, survives a cancelled setup, and closes on clear before rechecking the cache", async () => {
+    const status = vi
+      .spyOn(cacheApi, "openFontCache")
+      .mockResolvedValueOnce(incompatible)
+      .mockRejectedValueOnce(new Error("could not reopen"));
+    const clear = vi.spyOn(cacheApi, "clearFontCache").mockResolvedValue(undefined);
+    const { render, onOpenChange, onChanged } = setup();
+    expect(render(false).notice).toBeNull();
+    expect(status).not.toHaveBeenCalled();
+    render();
+    for (const cleanup of hooks.cleanups.splice(0)) cleanup();
+    render();
+    await vi.waitFor(() => expect(render().notice).not.toBeNull());
+    expect(status).toHaveBeenCalledOnce();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(render().dialog).toBeNull();
+    click(render().notice, "Review cache");
+    click(render().dialog, "Clear cache");
+    await vi.waitFor(() => expect(onOpenChange).toHaveBeenLastCalledWith(false));
+    expect(clear).toHaveBeenCalledOnce();
+    expect(onChanged).toHaveBeenCalledOnce();
+    const { notice, dialog } = render();
+    expect(dialog).toBeNull();
+    const html = renderToStaticMarkup(notice!);
+    expect(html).toContain("Font cache cleared");
+    expect(html).toContain("Font cache unavailable");
+    expect(html).not.toContain("0 font source(s) changed");
+    expect(html).not.toContain("Review cache");
+  });
+
+  it("does not dismiss, report success or clear twice during a failed reset", async () => {
+    vi.spyOn(cacheApi, "openFontCache").mockResolvedValue(incompatible);
+    let fail!: (error: Error) => void;
+    const operation = new Promise<void>((_resolve, reject) => {
+      fail = reject;
+    });
+    const clear = vi.spyOn(cacheApi, "clearFontCache").mockReturnValue(operation);
+    const { render, onChanged } = setup();
+    render();
+    await vi.waitFor(() => expect(render().notice).not.toBeNull());
+    click(render().notice, "Review cache");
+    const { dialog } = render();
+    click(dialog, "Clear cache");
+    click(dialog, "Clear cache");
+    click(dialog, "Cancel");
+    expect(clear).toHaveBeenCalledOnce();
+    expect(render().dialog).not.toBeNull();
+    fail(new Error("locked"));
+    await vi.waitFor(() => expect(renderToStaticMarkup(render().dialog!)).toContain("locked"));
+    expect(onChanged).not.toHaveBeenCalled();
+    click(render().dialog, "Cancel");
+    expect(render().dialog).toBeNull();
+    expect(renderToStaticMarkup(render().notice!)).toContain("Review cache");
+  });
+
+  it("keeps skipped sources visible after closing a completed rescan", async () => {
+    vi.spyOn(cacheApi, "openFontCache").mockResolvedValue(ready);
+    vi.spyOn(cacheApi, "detectFontCacheDrift").mockResolvedValue({
+      modified: [{ sourceRoot: "fonts", scope: "recursive" }],
+      added: [],
+      removed: [],
+    });
+    vi.spyOn(cacheApi, "rescanFontCacheDrift").mockResolvedValue({
+      modifiedRescanned: 0,
+      removedEvicted: 0,
+      skipped: [{ folder: "fonts", scope: "recursive", kind: "scanFailed", reason: "cannot read" }],
+    });
+    const { render, onChanged } = setup();
+    render();
+    await vi.waitFor(() => expect(render().notice).not.toBeNull());
+    click(render().notice, "Review cache");
+    click(render().dialog, "Rescan now");
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+    const { notice, dialog } = render();
+    expect(dialog).toBeNull();
+    expect(renderToStaticMarkup(notice!)).toContain("cannot read");
   });
 });

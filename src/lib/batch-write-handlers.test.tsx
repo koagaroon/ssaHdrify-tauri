@@ -429,7 +429,9 @@ describe.each(["Font Embed", "Batch Copy", "Batch Rename"] as const)(
       state.cursor = 0;
       state.effects = [];
       return elements(
-        isFont ? FontEmbed({ cacheStatus: null, cacheProbeFailed: false }) : BatchRename()
+        isFont
+          ? FontEmbed({ active: true, cacheReviewOpen: false, onCacheReviewChange: vi.fn() })
+          : BatchRename()
       );
     }
     function labeled(label: string) {

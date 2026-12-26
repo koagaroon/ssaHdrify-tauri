@@ -175,6 +175,8 @@ WebVTT conversion preserves nested bold, italic and underline tags, including ta
 
 ### Font Embedding
 
+Open **Font Embed** to check for changes to saved font folders. If the index is incompatible or a folder has changed, choose **Review cache** here. You can keep working without clearing anything. After a successful rescan or reset, the dialog closes and the result appears in this tab.
+
 1. Click **Select Subtitle File(s)** to choose one or more ASS/SSA files.
 2. The app detects the fonts used by the subtitle and checks added sources, the font cache and system fonts in that order.
 3. Check the main panel for local font coverage (N / M) and missing families. Each font shows its source (Local, Cache or System) and status (Found or Missing).
@@ -463,7 +465,7 @@ At startup, `embed` validates each cached source's directory inventory and candi
 - A single font file is capped at **64 MiB** for scanning/subsetting. Larger files are refused with an error.
 - Recursive scans do not follow symbolic links, Windows junctions, or other reparse points, which prevents traversal outside the chosen library root and directory cycles.
 - The GUI and CLI use separate caches to avoid SQLite lock conflicts. Each executable opens one cache at a time (the default or `--cache-file` path). A `chain` with `embed` reads the cache, honors `--no-cache` and `--cache-file`, and falls back if the source changes. It leaves the cache untouched. Without `embed`, `chain` warns that these flags have no effect.
-- Font cache format 8 records numeric weights. Older indexes lack this information and are left intact. Note your source folders before rebuilding. In the GUI choose **Clear cache**, then add the sources again. For the CLI, move the reported incompatible cache file aside, then run `refresh-fonts` with `--font-dir` or `--recursive-font-dir`. Rebuilding the index leaves font files untouched.
+- Font cache format 8 records numeric weights. Older indexes lack this information and are left intact. Note your source folders before rebuilding. In **Font Embed**, choose **Review cache** → **Clear cache**, then add the sources again. For the CLI, move the reported incompatible cache file aside, then run `refresh-fonts` with `--font-dir` or `--recursive-font-dir`. Rebuilding the index leaves font files untouched.
 
 ---
 

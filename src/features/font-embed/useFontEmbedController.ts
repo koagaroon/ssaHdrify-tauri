@@ -9,7 +9,6 @@ import {
   readTextDetectEncoding,
   removeFontSource,
   writeText,
-  type FontCacheStatus,
 } from "../../lib/tauri-api";
 import { confirmFileChange } from "../../lib/confirm-file-change";
 import {
@@ -40,7 +39,6 @@ import {
   sanitizeError,
   sanitizeForDialog,
 } from "../../lib/dedup-helpers";
-import { isFontCacheUnavailable } from "../../lib/font-cache-ui-state";
 
 export type FontEmbedOutputMode = "beside_input" | "chosen_dir";
 
@@ -87,12 +85,7 @@ function fileNameHasAssExt(name: string): boolean {
 const MAX_BATCH_FILES = 500;
 const MAX_BATCH_AGGREGATE_BYTES = 200 * 1024 * 1024;
 
-export interface FontEmbedProps {
-  cacheStatus: FontCacheStatus | null;
-  cacheProbeFailed: boolean;
-}
-
-export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEmbedProps) {
+export function useFontEmbedController() {
   const { t } = useI18n();
   const [inputEncoding, setInputEncoding] = useState("auto");
   const fontStyleLabels = useMemo(
@@ -161,11 +154,6 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
   const dropZoneRef = useRef<HTMLDivElement>(null);
   const fileContainerRef = useRef<HTMLDivElement>(null);
 
-  // App owns the authoritative launch/re-probe lifecycle and refreshes these
-  // props after modal actions. Schema mismatch has its own modal, so only a
-  // non-schema init failure or a rejected probe shows this fallback banner.
-  const cacheUnavailable = isFontCacheUnavailable(cacheStatus, cacheProbeFailed);
-
   // ── Local font sources (persist for the tab session) ─────
   const [fontSources, setFontSources] = useState<FontSource[]>([]);
   const [sourceModalOpen, setSourceModalOpen] = useState(false);
@@ -177,7 +165,8 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
   // for the duration so the visual state matches what the IPC layer is
   // actually doing.
   const [sourceBusy, setSourceBusy] = useState(false);
-  // The modal lifts its scanning state up here so the parent ✕ Clear
+  // Both font dialogs share this gate so drops and other changes cannot race a cache action.
+  // The source dialog lifts its scanning state up here so the parent ✕ Clear
   // button can join the same lock. Without this, a user with the modal
   // mid-scan could click the parent ✕ Clear and trip Rust's
   // `reject_during_active_scan` guard, surfacing as a generic IPC
@@ -1094,7 +1083,7 @@ export function useFontEmbedController({ cacheStatus, cacheProbeFailed }: FontEm
     dropActive,
     dropError,
     setDropError,
-    cacheUnavailable,
+    reanalyzeWithSources,
     outputMode,
     setOutputMode,
     chosenOutputDir,

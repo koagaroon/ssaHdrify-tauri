@@ -722,6 +722,15 @@ export const strings = {
   },
 
   // ── Persistent Font Cache (Drift Modal, #5) ─────────────
+  font_cache_incompatible_hint: {
+    en: "This font cache is incompatible. You can still use system fonts and sources you add here.",
+    zh: "现有字体缓存与当前版本不兼容。你仍可使用系统字体和手动添加的字体来源。",
+  },
+  font_cache_review: { en: "Review cache", zh: "查看缓存" },
+  font_cache_check_failed: {
+    en: "Couldn’t check for changes to cached folders. Cached fonts may be out of date.",
+    zh: "无法检查字体来源是否有变化，缓存中的信息可能已过期。",
+  },
   font_cache_drift_title: {
     en: "Font cache out of date",
     zh: "字体缓存已过期",
@@ -738,8 +747,8 @@ export const strings = {
     zh: "本文件夹及所有子文件夹",
   },
   font_cache_drift_close_hint: {
-    en: "Closing this dialog (✕ / Esc) is the same as “Use as-is”.",
-    zh: "关闭此对话框（✕ / Esc）等同于「保持原样使用」。",
+    en: "Choose “Use as-is” to keep the current index. Clearing it removes saved entries but leaves font files untouched.",
+    zh: "选择「保持原样使用」可保留现有索引。清除缓存只会移除索引记录，不会删除字体文件。",
   },
   font_cache_drift_btn_rescan: { en: "Rescan now", zh: "立即重新扫描" },
   font_cache_drift_btn_use_as_is: { en: "Use as-is", zh: "保持原样使用" },
@@ -762,18 +771,21 @@ export const strings = {
     en: "{0} font source(s) could not be refreshed cleanly. Stale entries were dropped where possible:",
     zh: "{0} 个字体来源未能完整刷新；系统已尽可能移除过期缓存条目：",
   },
-  font_cache_cleared: { en: "Font cache cleared.", zh: "字体缓存已清除。" },
+  font_cache_cleared: {
+    en: "Font cache cleared. Add your font folders again to index them.",
+    zh: "字体缓存已清除。如需重新建立索引，请再次添加字体文件夹。",
+  },
   font_cache_unavailable_banner: {
-    en: "Font cache unavailable — embed will use system fonts only.",
-    zh: "字体缓存不可用 —— 嵌入将仅使用系统字体。",
+    en: "Font cache unavailable. You can still use system fonts and sources you add here.",
+    zh: "字体缓存不可用。你仍可使用系统字体和手动添加的字体来源。",
   },
   font_cache_rebuild_required_title: {
-    en: "Font cache needs rebuilding",
-    zh: "字体缓存需要重建",
+    en: "Incompatible font cache",
+    zh: "字体缓存不兼容",
   },
   font_cache_rebuild_required_body: {
-    en: "The font cache file is from a different release. Click “Clear cache” to wipe it and start fresh.",
-    zh: "字体缓存文件来自不同版本。点击「清除缓存」将其清空并重新开始。",
+    en: "“Clear cache” replaces the saved index with an empty one. Your font files stay intact. Note your font folders first, then add them again after clearing. Cancel to leave the index untouched.",
+    zh: "「清除缓存」会将原有索引替换为空索引，不会删除字体文件。请先记下字体文件夹，清除后再重新添加。选择「取消」可保留原有索引。",
   },
 
   // ── Shared ──────────────────────────────────────────────
