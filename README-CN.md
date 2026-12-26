@@ -14,19 +14,21 @@
 
 ### 界面预览
 
-|                                           深色主题（英文）                                            |                                            浅色主题（中文）                                            |
-| :---------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/hdr-convert-dark-en.jpg" alt="英文深色主题下的 HDR 转换界面" width="450"/> | <img src="docs/screenshots/hdr-convert-light-zh.jpg" alt="中文浅色主题下的 HDR 转换界面" width="450"/> |
+以下是 **v1.11.1** 的 HDR 转换和样式编辑界面。点击图片可查看大图。
+
+|                                                                                      中文 · 浅色主题                                                                                      |                                                                                     英文 · 深色主题                                                                                     |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+|         [<img src="docs/screenshots/hdr-convert-light-zh.jpg" alt="HDR 转换，已选择 203 尼特参考白预设（中文浅色主题）" width="450"/>](docs/screenshots/hdr-convert-light-zh.jpg)         |         [<img src="docs/screenshots/hdr-convert-dark-en.jpg" alt="HDR 转换，已选择 203 尼特参考白预设（英文深色主题）" width="450"/>](docs/screenshots/hdr-convert-dark-en.jpg)         |
+| [<img src="docs/screenshots/style-edit-light-zh.jpg" alt="样式编辑，预览四集字幕中 English 样式的字体和字号变化（中文浅色主题）" width="450"/>](docs/screenshots/style-edit-light-zh.jpg) | [<img src="docs/screenshots/style-edit-dark-en.jpg" alt="样式编辑，预览四集字幕中 English 样式的字体和字号变化（英文深色主题）" width="450"/>](docs/screenshots/style-edit-dark-en.jpg) |
 
 <details>
-<summary>更多功能截图</summary>
+<summary>查看时间轴偏移、字体嵌入和批量重命名截图</summary>
 
-|                                            深色主题（英文）                                             |                                             浅色主题（中文）                                             |
-| :-----------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/timing-shift-dark-en.jpg" alt="英文深色主题下的时间轴偏移界面" width="450"/> | <img src="docs/screenshots/timing-shift-light-zh.jpg" alt="中文浅色主题下的时间轴偏移界面" width="450"/> |
-|   <img src="docs/screenshots/font-embed-dark-en.jpg" alt="英文深色主题下的字体嵌入界面" width="450"/>   |   <img src="docs/screenshots/font-embed-light-zh.jpg" alt="中文浅色主题下的字体嵌入界面" width="450"/>   |
-| <img src="docs/screenshots/batch-rename-dark-en.jpg" alt="英文深色主题下的批量重命名界面" width="450"/> | <img src="docs/screenshots/batch-rename-light-zh.jpg" alt="中文浅色主题下的批量重命名界面" width="450"/> |
-|   <img src="docs/screenshots/style-edit-dark-en.jpg" alt="英文深色主题下的样式编辑界面" width="450"/>   |   <img src="docs/screenshots/style-edit-light-zh.jpg" alt="中文浅色主题下的样式编辑界面" width="450"/>   |
+|                                                                                  中文 · 浅色主题                                                                                   |                                                                                 英文 · 深色主题                                                                                  |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [<img src="docs/screenshots/timing-shift-light-zh.jpg" alt="时间轴偏移，预览片头和对白分别调整后的时间（中文浅色主题）" width="450"/>](docs/screenshots/timing-shift-light-zh.jpg) | [<img src="docs/screenshots/timing-shift-dark-en.jpg" alt="时间轴偏移，预览片头和对白分别调整后的时间（英文深色主题）" width="450"/>](docs/screenshots/timing-shift-dark-en.jpg) |
+|   [<img src="docs/screenshots/font-embed-light-zh.jpg" alt="字体嵌入，在四个字幕文件中找到三种系统字体（中文浅色主题）" width="450"/>](docs/screenshots/font-embed-light-zh.jpg)   |   [<img src="docs/screenshots/font-embed-dark-en.jpg" alt="字体嵌入，在四个字幕文件中找到三种系统字体（英文深色主题）" width="450"/>](docs/screenshots/font-embed-dark-en.jpg)   |
+|  [<img src="docs/screenshots/batch-rename-light-zh.jpg" alt="批量重命名，为每集视频匹配中英文两份字幕（中文浅色主题）" width="450"/>](docs/screenshots/batch-rename-light-zh.jpg)  |  [<img src="docs/screenshots/batch-rename-dark-en.jpg" alt="批量重命名，为每集视频匹配中英文两份字幕（英文深色主题）" width="450"/>](docs/screenshots/batch-rename-dark-en.jpg)  |
 
 </details>
 
