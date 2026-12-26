@@ -1,0 +1,8 @@
+SSA HDRify  ·  Licenses / 许可证
+Copyright © 2021 ying, 2024–2025 gky99, 2026 koagaroon
+https://github.com/koagaroon/ssaHdrify-tauri
+
+You may redistribute and modify SSA HDRify under the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes without warranty.
+本软件以 GNU 通用公共许可证第 3 版或更高版本授权，允许再分发和修改，不附带任何保证。
+
+Ctrl+F  ·  Find a component or phrase / 查找组件或文字

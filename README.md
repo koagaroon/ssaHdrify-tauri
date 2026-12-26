@@ -731,7 +731,7 @@ The HDR color conversion algorithm was reimplemented in TypeScript (using [Color
 
 The font collection algorithm in `src/features/font-embed/font-collector.ts` is inspired by [Aegisub](https://github.com/Aegisub/Aegisub)'s FontCollector design (BSD-3-Clause). No Aegisub code was copied. The implementation is original TypeScript written for this project.
 
-This software is based in part on the work of the FreeType Team. Skrifa uses a vector normalization routine adapted from FreeType. The offline notices in **About** include the [FreeType License](src/assets/licenses/native-sources/FreeType-FTL.txt) and credits for HarfBuzz, FontTools and Rust Font Tools.
+This software is based in part on the work of the FreeType Team. Skrifa uses a vector normalization routine adapted from FreeType. The offline **Licenses** document includes the [FreeType License](src/assets/licenses/native-sources/FreeType-FTL.txt) and credits for HarfBuzz, FontTools and Rust Font Tools.
 
 <a name="第三方依赖--third-party-dependencies"></a>
 
@@ -783,7 +783,9 @@ The build statically compiles SQLite from the locked `libsqlite3-sys` release pa
 
 > OFL-1.1 allows these fonts to be bundled, embedded, and redistributed alongside any software, including GPL-3.0 projects. The fonts and their derivatives must remain licensed under OFL, must not be sold on their own, and modified versions must not use Reserved Font Names declared by their respective licenses. The bundled Smiley Sans license declares `Smiley` and `得意黑`. The bundled Inter license declares none.
 
-In the desktop app, choose **Licenses** in the footer to read offline copies of the project GPL and notices for JavaScript dependencies, bundled fonts and icons, SQLite, and the locked Windows x64 native dependencies. The native section includes Rust crates, V8 and its third-party components, the WebView2 SDK loader, and the Rust standard library, with their license texts and sources. The separately installed WebView2 Runtime is not bundled in the executables.
+In the desktop app, click **Licenses** in the footer to open a read-only document in a separate window. Press **Ctrl+F** to find a component or phrase. The document is built into the executable and works offline.
+
+The document includes the full project GPL and notices for JavaScript dependencies, bundled fonts and icons, SQLite, and the locked Windows x64 native dependencies. The native section includes Rust crates, V8 and its third-party components, the WebView2 SDK loader, and the Rust standard library, with their license texts and sources. The separately installed WebView2 Runtime is not bundled in the executables.
 
 Run `ssahdrify-cli licenses` to read the same notices offline. Frontend and engine builds emit identical `third-party-notices.txt` files and embed them in their respective applications. The shared inventory conservatively includes components used by only one executable and some build tools. It does not describe exactly which components are linked into each binary. Unmodified MPL-covered source is available under the MPL through each entry's exact-version source link. Builds for other operating systems need a separate native-license review.
 

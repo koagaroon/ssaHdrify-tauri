@@ -659,7 +659,7 @@ HDR 色彩转换算法用 TypeScript（基于 [Color.js](https://colorjs.io/)）
 
 `src/features/font-embed/font-collector.ts` 中的字体收集算法受 [Aegisub](https://github.com/Aegisub/Aegisub) 的 FontCollector 设计（BSD-3-Clause）启发。未复制 Aegisub 代码。TypeScript 实现由本项目独立编写。
 
-本软件的部分功能基于 FreeType 团队的工作。Skrifa 使用了移植自 FreeType 的向量归一化算法。完整的 [FreeType 许可](src/assets/licenses/native-sources/FreeType-FTL.txt) 以及 HarfBuzz、FontTools 和 Rust Font Tools 的相关声明可在「关于」的离线许可清单中查看。
+本软件的部分功能基于 FreeType 团队的工作。Skrifa 使用了移植自 FreeType 的向量归一化算法。完整的 [FreeType 许可](src/assets/licenses/native-sources/FreeType-FTL.txt) 以及 HarfBuzz、FontTools 和 Rust Font Tools 的相关声明可在「许可证」文档中查看。
 
 ### 第三方依赖
 
@@ -705,7 +705,9 @@ HDR 色彩转换算法用 TypeScript（基于 [Color.js](https://colorjs.io/)）
 
 > OFL-1.1 允许这些字体与任何软件一起捆绑、嵌入和再分发，包括 GPL-3.0 项目。字体及其衍生作品必须继续以 OFL 授权，不得单独销售，且修改版本不得使用相应许可证声明的保留字体名称。随附的 Smiley Sans 许可证声明了 `Smiley` 和 `得意黑`。随附的 Inter 许可证未声明保留字体名称。
 
-在桌面版中，点击页脚的「许可证」即可离线阅读项目 GPL 正文、JavaScript 依赖、捆绑字体与图标、SQLite，以及锁定的 Windows x64 原生依赖许可声明。原生部分包括 Rust crate、V8 及其第三方组件、WebView2 SDK 加载器和 Rust 标准库的许可文本与来源。外部安装的 WebView2 Runtime 不随 exe 捆绑。
+点击桌面版底部的「许可证」，即可在独立窗口中打开只读文档。按 **Ctrl+F** 可搜索组件名称或正文。文档已内置于程序中，离线也能查看。
+
+文档包含项目的 GPL 全文，以及 JavaScript 依赖、捆绑字体与图标、SQLite 和锁定的 Windows x64 原生依赖的许可声明。原生部分包括 Rust crate、V8 及其第三方组件、WebView2 SDK 加载器和 Rust 标准库的许可文本与来源。外部安装的 WebView2 Runtime 不随 exe 捆绑。
 
 命令行版运行 `ssahdrify-cli licenses` 可离线查看同一份声明。前端与引擎构建均生成相同的 `third-party-notices.txt` 并将其嵌入各自应用。共享清单保守地包含仅由一个可执行文件使用的组件和部分构建工具，并非逐个二进制文件的链接内容清单。MPL 组件的未修改源码可通过各条目的精确版本来源链接获取，并继续遵循 MPL。其他操作系统的构建需要另行核查原生许可。
 

@@ -5,6 +5,7 @@ pub mod font_cache_commands;
 pub mod fonts;
 pub mod fs_policy;
 mod ipc_commands;
+mod license_document;
 pub mod safe_io;
 mod startup;
 #[cfg(test)]
@@ -36,6 +37,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            license_document::open_license_document,
             ipc_commands::expand_dropped_paths,
             ipc_commands::read_text_detect_encoding,
             ipc_commands::read_timing_map_file,

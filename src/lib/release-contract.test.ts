@@ -104,14 +104,15 @@ describe("release configuration contract", () => {
     );
   });
 
-  it("lazy-loads the offline license modal so bundled notices stay out of the startup chunk", async () => {
-    const appSource = await readText("../App.tsx");
-    const mainSource = await readText("../main.tsx");
-
-    expect(appSource).toMatch(/import\(\s*["']\.\/AboutLicensesModal["']\s*\)/u);
-    expect(appSource).not.toMatch(
-      /^\s*import\s+[\s\S]*?from\s+["'](?:\.\/AboutLicensesModal|\.\/lib\/license-notices|virtual:frontend-notices)["']/mu
-    );
-    expect(mainSource).not.toMatch(/AboutLicensesModal|license-notices|virtual:frontend-notices/u);
+  it("keeps the license document out of the interactive app and the reader out of main-window permissions", async () => {
+    const capability = JSON.parse(await readText("../../src-tauri/capabilities/default.json")) as {
+      windows: string[];
+    };
+    expect(capability.windows).toEqual(["main"]);
+    for (const file of ["../main.tsx", "../App.tsx", "../LicenseLink.tsx"]) {
+      expect(await readText(file)).not.toMatch(
+        /native-notices\.txt|virtual:frontend-notices|LICENSE\?raw/u
+      );
+    }
   });
 });

@@ -144,41 +144,13 @@ export const strings = {
     zh: `SSA HDRify ${__APP_VERSION__}`,
   },
   licenses_open: { en: "Licenses", zh: "许可证" },
-  licenses_title: { en: "About & Licenses", zh: "关于与许可证" },
-  licenses_intro: {
-    en: "Offline copies of the application license and bundled third-party notices.",
-    zh: "应用许可证及随附第三方许可声明的离线副本。",
+  licenses_hint: {
+    en: "Open the offline licenses in a new window. Press Ctrl+F to search.",
+    zh: "在新窗口打开离线许可文档，按 Ctrl+F 查找。",
   },
-  licenses_exact_text_note: {
-    en: "Legal texts retain their original English wording and are divided into pages for reading. Chinese UI text is an informal navigation aid, not a legal translation.",
-    zh: "法律文本保留英文原文，分页仅为方便阅读；中文界面文字仅用于辅助阅读，不构成法律翻译。",
-  },
-  licenses_close: { en: "Close licenses", zh: "关闭许可证" },
-  licenses_source: { en: "Source", zh: "来源" },
-  licenses_full_text: { en: "Full license text", zh: "完整许可证正文" },
-  licenses_component: { en: "Component", zh: "组件" },
-  licenses_page: { en: "Page {0} of {1}", zh: "第 {0} 页，共 {1} 页" },
-  licenses_previous: { en: "Previous page", zh: "上一页" },
-  licenses_next: { en: "Next page", zh: "下一页" },
-  licenses_ssahdrify_summary: {
-    en: "Copyright © 2021 ying, 2024–2025 gky99, and 2026 koagaroon. SSA HDRify is licensed under GPL-3.0-or-later and comes with absolutely no warranty; see the full terms below.",
-    zh: "版权所有 © 2021 ying、2024–2025 gky99、2026 koagaroon。SSA HDRify 以 GPL-3.0-or-later 授权，且不附带任何保证；完整条款见下方。",
-  },
-  licenses_inter_summary: {
-    en: "Bundled interface font. Copyright © 2016 The Inter Project Authors. The bundled license declares no Reserved Font Name.",
-    zh: "捆绑界面字体。版权所有 © 2016 The Inter Project Authors。随附许可证未声明保留字体名称。",
-  },
-  licenses_smiley_sans_summary: {
-    en: "Bundled display font. Copyright © 2022–2024 atelierAnchor. Reserved Font Names: Smiley and 得意黑.",
-    zh: "捆绑展示字体。版权所有 © 2022–2024 atelierAnchor。保留字体名称：Smiley、得意黑。",
-  },
-  licenses_feather_summary: {
-    en: "Some interface glyphs are adapted from Feather Icons. Copyright © 2013–2023 Cole Bemis.",
-    zh: "部分界面图标改编自 Feather Icons。版权所有 © 2013–2023 Cole Bemis。",
-  },
-  licenses_frontend_summary: {
-    en: "Notices for JavaScript, bundled assets, and Windows x64 native dependencies, including Skera, Skrifa, V8, and the Rust standard library. This shared inventory includes components used by only one executable and some build tools.",
-    zh: "JavaScript、捆绑资源及 Windows x64 原生依赖的许可声明，包括 Skera、Skrifa、V8 和 Rust 标准库。这份共享清单也包含部分仅由一个可执行文件使用的组件及构建工具。",
+  licenses_failed: {
+    en: "Couldn’t open licenses. Try again.",
+    zh: "无法打开许可文档，请重试。",
   },
 
   // ── Theme ───────────────────────────────────────────────

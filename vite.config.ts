@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 // See scripts/lib/app-version.mjs for the version-precedence logic.
 import { resolveAppVersion } from "./scripts/lib/app-version.mjs";
 import { buildFrontendNotices } from "./scripts/lib/frontend-notices.mjs";
+import { renderLicensePreview } from "./scripts/lib/license-preview.mjs";
 
 // ESM-safe equivalent of CommonJS __dirname — Vite injects a shim today, but
 // relying on import.meta.url keeps this config portable across strict-ESM
@@ -22,13 +23,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * sanitization allowlist + fallback ladder.
  */
 const APP_VERSION = resolveAppVersion(__dirname);
-const noticesModule = "virtual:frontend-notices";
-let cachedFrontendNotices: string | null = null;
-function getFrontendNotices(): string {
-  cachedFrontendNotices ??= buildFrontendNotices(__dirname);
-  return cachedFrontendNotices;
-}
-
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -36,19 +30,21 @@ export default defineConfig({
     tailwindcss(),
     {
       name: "frontend-notices",
-      resolveId(id) {
-        if (id === noticesModule) return "\0" + noticesModule;
-      },
-      load(id) {
-        if (id === "\0" + noticesModule) {
-          return `export default ${JSON.stringify(getFrontendNotices())}`;
-        }
+      configureServer(server) {
+        // In development Vite serves the document in place of Tauri’s embedded asset.
+        server.middlewares.use((request, response, next) => {
+          if (request.url !== "/third-party-notices.txt") return next();
+          const html = renderLicensePreview(buildFrontendNotices(__dirname));
+          response.setHeader("Content-Type", "text/html; charset=utf-8");
+          response.setHeader("X-Content-Type-Options", "nosniff");
+          response.end(html);
+        });
       },
       generateBundle() {
         this.emitFile({
           type: "asset",
           fileName: "third-party-notices.txt",
-          source: getFrontendNotices(),
+          source: buildFrontendNotices(__dirname),
         });
       },
     },
