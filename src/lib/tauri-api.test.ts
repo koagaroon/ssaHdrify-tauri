@@ -29,6 +29,7 @@ const invokeMock = vi.fn();
 const openMock = vi.fn();
 
 vi.mock("@tauri-apps/api/core", () => ({
+  isTauri: () => true,
   invoke: (...args: unknown[]) => invokeMock(...args),
   Channel: class {
     onmessage: ((msg: unknown) => void) | null = null;
@@ -47,6 +48,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: (...args: unknown[]) => open
 // Import AFTER vi.mock so the mocked Channel is picked up.
 import {
   fileNameFromPath,
+  openLicenseDocument,
   pickAssFiles,
   pickFontFiles,
   outputPathExists,
@@ -69,6 +71,18 @@ beforeEach(() => {
   invokeMock.mockReset();
   openMock.mockReset();
 });
+describe("openLicenseDocument", () => {
+  it("passes only the language preference to the built-in reader", async () => {
+    await openLicenseDocument(true);
+    expect(invokeMock).toHaveBeenCalledWith("open_license_document", { chinese: true });
+  });
+
+  it("propagates a reader failure so the footer can offer a retry", async () => {
+    invokeMock.mockRejectedValueOnce(new Error("Reader unavailable"));
+    await expect(openLicenseDocument(false)).rejects.toThrow("Reader unavailable");
+  });
+});
+
 describe("outputPathExists", () => {
   it("routes overwrite preflight through the Rust safe_io command", async () => {
     invokeMock.mockResolvedValueOnce(true);

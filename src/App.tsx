@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, useRef, useMemo } from "react";
+import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import HdrConvert from "./features/hdr-convert/HdrConvert";
 import TimingShift from "./features/timing-shift/TimingShift";
@@ -10,14 +10,9 @@ import AppearanceMenu from "./theme/AppearanceMenu";
 import { useTheme } from "./theme/useTheme";
 import { handleAppKeyDown, handleSelectWheel } from "./lib/app-input";
 import { useStatus, type StatusTab } from "./lib/StatusContext";
-import { resolveAppModalVisibility } from "./lib/modal-coordination";
+import LicenseLink from "./LicenseLink";
 import { TAB_LABEL_KEYS } from "./lib/tab-labels";
 import "./shell.css";
-
-// Lazy-load the offline third-party notices modal (~5.4 MB of embedded npm +
-// native license texts) so cold GUI startup parses only the interactive shell.
-const loadAboutLicensesModal = () => import("./AboutLicensesModal");
-const AboutLicensesModal = lazy(loadAboutLicensesModal);
 
 // Tab ids also serve as StatusTab keys — single source of truth.
 type Tab = StatusTab;
@@ -51,18 +46,7 @@ function App() {
     }
   }, []);
 
-  const [licensesOpen, setLicensesOpen] = useState(false);
-  const [licensesMounted, setLicensesMounted] = useState(false);
-
   const [showCacheModal, setShowCacheModal] = useState(false);
-
-  const handleLicensesPreload = useCallback(() => {
-    void loadAboutLicensesModal();
-  }, []);
-
-  const handleLicensesClose = useCallback(() => {
-    setLicensesOpen(false);
-  }, []);
 
   const handleTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -85,11 +69,9 @@ function App() {
     []
   );
 
-  const modalVisibility = resolveAppModalVisibility(showCacheModal, licensesOpen);
-
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (showCacheModal || licensesOpen) return;
+      if (showCacheModal) return;
       handleAppKeyDown(event, {
         scale,
         setScale,
@@ -109,7 +91,7 @@ function App() {
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeTab, currentStatus.kind, licensesOpen, scale, setScale, showCacheModal]);
+  }, [activeTab, currentStatus.kind, scale, setScale, showCacheModal]);
 
   useEffect(() => {
     document.addEventListener("wheel", handleSelectWheel, { passive: false });
@@ -307,7 +289,7 @@ function App() {
           >
             <FontEmbed
               active={activeTab === "fonts"}
-              cacheReviewOpen={modalVisibility.cache}
+              cacheReviewOpen={showCacheModal}
               onCacheReviewChange={setShowCacheModal}
             />
           </div>
@@ -343,32 +325,10 @@ function App() {
             </span>
           )}
           <span className="spacer" />
-          <button
-            type="button"
-            className="footer-license-button"
-            onMouseEnter={handleLicensesPreload}
-            onFocus={handleLicensesPreload}
-            onClick={() => {
-              if (!showCacheModal) {
-                setLicensesMounted(true);
-                setLicensesOpen(true);
-              }
-            }}
-            disabled={showCacheModal}
-            aria-haspopup="dialog"
-          >
-            <span>{t("footer_version")}</span>
-            <span aria-hidden="true">·</span>
-            <span>{t("licenses_open")}</span>
-          </button>
+          <span>{t("footer_version")}</span>
+          <LicenseLink disabled={showCacheModal} />
         </footer>
       </div>
-
-      {(licensesMounted || modalVisibility.licenses) && (
-        <Suspense fallback={null}>
-          <AboutLicensesModal open={modalVisibility.licenses} onClose={handleLicensesClose} />
-        </Suspense>
-      )}
     </div>
   );
 }

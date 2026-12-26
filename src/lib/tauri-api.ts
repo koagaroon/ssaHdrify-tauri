@@ -3,11 +3,19 @@
  * Centralizes all native interactions so feature code stays pure JS.
  */
 import { open } from "@tauri-apps/plugin-dialog";
-import { invoke, Channel } from "@tauri-apps/api/core";
+import { invoke, Channel, isTauri } from "@tauri-apps/api/core";
 import { strings, type StringKey } from "../i18n/strings";
 import { fileNameFromPath } from "./path-validation";
 import { VIDEO_EXTS, SUBTITLE_EXTS, RENAME_SUBTITLE_EXTS } from "./rename-extensions";
 import { normalizeOutputKey } from "./dedup-helpers";
+
+export async function openLicenseDocument(chinese: boolean): Promise<void> {
+  if (!isTauri()) {
+    window.open("/third-party-notices.txt", "_blank", "noopener,noreferrer");
+    return;
+  }
+  await invoke("open_license_document", { chinese });
+}
 
 // ── File Dialogs ──────────────────────────────────────────
 
