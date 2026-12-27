@@ -48,19 +48,38 @@ describe("release configuration contract", () => {
     expect(cargoLockVersion).toBe(packageJson.version);
   });
 
-  it("links both guides and names the matching source archive in each stable version", async () => {
+  it("opens in Chinese and links both guides to the matching stable source archive", async () => {
     const { version } = JSON.parse(await readText("../../package.json")) as { version: string };
-    for (const [guide, translation] of [
-      ["README.md", "README-CN.md"],
-      ["README-CN.md", "README.md"],
-    ]) {
-      const text = await readText(`../../${guide}`);
-      expect(text).toContain(`](${translation})`);
-      if (!version.includes("-")) {
+    const chinese = await readText("../../README.md");
+    const english = await readText("../../README-EN.md");
+    const legacyIndex = await readText("../../README-CN.md");
+    expect(chinese).toContain("[English](README-EN.md)");
+    expect(english).toContain("[简体中文](README.md)");
+    expect(legacyIndex).toContain("](README.md)");
+    if (!version.includes("-")) {
+      for (const text of [chinese, english]) {
         expect(text).toContain(`ssahdrify_v${version}_source.tar.gz`);
         expect(text).toContain(`ssahdrify-v${version}-source`);
       }
     }
+  });
+
+  it("keeps the same individually copyable Windows commands in both guides", async () => {
+    const commands = async (path: string) => {
+      const guide = await readText(path);
+      expect(guide).not.toContain("--lang auto");
+      const examples: string[] = [];
+      for (const [, language, body = ""] of guide.matchAll(/^```(\w*)\r?\n([\s\S]*?)^```$/gmu)) {
+        if (!/^(?:\.\\)?ssahdrify-cli(?:\.exe)? /mu.test(body)) continue;
+        expect(language).toBe("text");
+        const command = body.replace(/`\r?\n\s*/gu, "").trim();
+        expect(command).toMatch(/^\.\\ssahdrify-cli\.exe [^\r\n]+$/u);
+        examples.push(command);
+      }
+      expect(examples).toContain(".\\ssahdrify-cli.exe --help");
+      return examples;
+    };
+    expect(await commands("../../README-EN.md")).toEqual(await commands("../../README.md"));
   });
 
   it("keeps one Node build line and the declared Rust floor aligned with the tested pin", async () => {
