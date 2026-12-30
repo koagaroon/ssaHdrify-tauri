@@ -135,7 +135,7 @@ Open **Appearance** in the top-right corner. Choose **Cool gray** (default) or *
 | `Ctrl+Enter`                   | Apply the current Style Edit changes in memory         |
 | `Ctrl+Z`                       | Undo the last applied style change outside text fields |
 
-To switch presets with the mouse wheel, focus the dropdown and scroll vertically over it without holding any keys. Single-choice dropdowns skip disabled options and stop at either end. Scroll elsewhere to move the page.
+Hover over a single-choice dropdown, such as the preset list, and scroll to change options without clicking. The wheel skips disabled options and stops at either end without scrolling the page. Move the pointer outside the dropdown to scroll the page. Moving across a dropdown while typing leaves the text field focused.
 
 <a name="字幕编码与写入确认--subtitle-encoding-and-file-changes"></a>
 

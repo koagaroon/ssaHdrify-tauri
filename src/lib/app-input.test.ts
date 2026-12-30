@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleAppKeyDown, handleSelectWheel } from "./app-input";
+import {
+  handleAppKeyDown,
+  handleSelectEnter,
+  handleSelectLeave,
+  handleSelectWheel,
+} from "./app-input";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -88,17 +93,30 @@ describe("desktop shortcuts", () => {
 });
 
 function dropdown() {
-  class Select {
+  const doc: { activeElement: Select | { closest: () => boolean } | null } = {
+    activeElement: null,
+  };
+  class Select extends EventTarget {
     options = [{ matches: () => false }, { matches: () => true }, { matches: () => false }];
     selectedIndex = 0;
     matches = vi.fn(() => false);
     multiple = false;
     size = 1;
-    dispatchEvent = vi.fn();
+    closest = () => false;
+    focus = vi.fn(() => {
+      doc.activeElement = this;
+    });
+    blur = vi.fn(() => {
+      doc.activeElement = null;
+      super.dispatchEvent(new Event("blur"));
+    });
+    override dispatchEvent = vi.fn(() => true);
   }
   const select = new Select();
   vi.stubGlobal("HTMLSelectElement", Select);
-  vi.stubGlobal("document", { activeElement: select });
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("Node", Select);
+  const pointer = { target: select, pointerType: "mouse", buttons: 0 } as unknown as PointerEvent;
   function wheel(deltaY: number, options: Partial<WheelEvent> = {}) {
     const preventDefault = vi.fn();
     handleSelectWheel({
@@ -111,16 +129,45 @@ function dropdown() {
     } as unknown as WheelEvent);
     return preventDefault;
   }
-  return { select, wheel };
+  return { select, wheel, doc, pointer };
 }
 
 describe("wheel selection", () => {
-  it("skips unavailable options without wrapping and emits one bubbling change per step", () => {
+  it("focuses on hover without moving the page and releases only hover focus", () => {
+    const { select, doc, pointer } = dropdown();
+    handleSelectEnter(pointer);
+    expect(select.focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(doc.activeElement).toBe(select);
+    handleSelectLeave(pointer);
+    expect(doc.activeElement).toBeNull();
+    doc.activeElement = select;
+    handleSelectEnter(pointer);
+    handleSelectLeave(pointer);
+    expect(doc.activeElement).toBe(select);
+    expect(select.blur).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not steal typing focus, react to touch or dragging, or blur after a manual refocus", () => {
+    const { select, doc, pointer } = dropdown();
+    doc.activeElement = { closest: () => true };
+    handleSelectEnter(pointer);
+    doc.activeElement = null;
+    handleSelectEnter({ ...pointer, pointerType: "touch" } as PointerEvent);
+    handleSelectEnter({ ...pointer, buttons: 1 } as PointerEvent);
+    expect(select.focus).not.toHaveBeenCalled();
+    handleSelectEnter(pointer);
+    select.blur();
+    doc.activeElement = select;
+    handleSelectLeave(pointer);
+    expect(doc.activeElement).toBe(select);
+  });
+
+  it("skips unavailable options and consumes both ends without wrapping or emitting extra changes", () => {
     const { select, wheel } = dropdown();
-    expect(wheel(-100)).not.toHaveBeenCalled();
+    expect(wheel(-100)).toHaveBeenCalledOnce();
     expect(wheel(100)).toHaveBeenCalledOnce();
     expect(select.selectedIndex).toBe(2);
-    expect(wheel(100)).not.toHaveBeenCalled();
+    expect(wheel(100)).toHaveBeenCalledOnce();
     expect(wheel(-100)).toHaveBeenCalledOnce();
     expect(select.selectedIndex).toBe(0);
     expect(select.dispatchEvent).toHaveBeenCalledTimes(2);
@@ -129,18 +176,17 @@ describe("wheel selection", () => {
     );
   });
 
-  it("preserves normal scrolling on hover, disabled controls, listboxes and multiple selection", () => {
+  it("preserves normal scrolling outside dropdowns and on disabled controls, listboxes and multiple selection", () => {
     const { select, wheel } = dropdown();
     select.matches.mockReturnValueOnce(true);
-    wheel(100);
+    expect(wheel(100)).not.toHaveBeenCalled();
     select.multiple = true;
-    wheel(100);
+    expect(wheel(100)).not.toHaveBeenCalled();
     select.multiple = false;
     select.size = 2;
-    wheel(100);
+    expect(wheel(100)).not.toHaveBeenCalled();
     select.size = 1;
-    vi.stubGlobal("document", { activeElement: null });
-    wheel(100);
+    expect(wheel(100, { target: new EventTarget() })).not.toHaveBeenCalled();
     expect(select.selectedIndex).toBe(0);
     expect(select.dispatchEvent).not.toHaveBeenCalled();
   });

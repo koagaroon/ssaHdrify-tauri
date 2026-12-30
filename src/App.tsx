@@ -8,7 +8,12 @@ import StyleEdit from "./features/style-edit/StyleEdit";
 import { useI18n } from "./i18n/useI18n";
 import AppearanceMenu from "./theme/AppearanceMenu";
 import { useTheme } from "./theme/useTheme";
-import { handleAppKeyDown, handleSelectWheel } from "./lib/app-input";
+import {
+  handleAppKeyDown,
+  handleSelectEnter,
+  handleSelectLeave,
+  handleSelectWheel,
+} from "./lib/app-input";
 import { useStatus, type StatusTab } from "./lib/StatusContext";
 import LicenseLink from "./LicenseLink";
 import { TAB_LABEL_KEYS } from "./lib/tab-labels";
@@ -94,8 +99,14 @@ function App() {
   }, [activeTab, currentStatus.kind, scale, setScale, showCacheModal]);
 
   useEffect(() => {
+    document.addEventListener("pointerover", handleSelectEnter);
+    document.addEventListener("pointerout", handleSelectLeave);
     document.addEventListener("wheel", handleSelectWheel, { passive: false });
-    return () => document.removeEventListener("wheel", handleSelectWheel);
+    return () => {
+      document.removeEventListener("pointerover", handleSelectEnter);
+      document.removeEventListener("pointerout", handleSelectLeave);
+      document.removeEventListener("wheel", handleSelectWheel);
+    };
   }, []);
 
   return (

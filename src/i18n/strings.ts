@@ -18,8 +18,8 @@ export const strings = {
   shortcut_open: { en: "Select files", zh: "选择文件" },
   shortcut_tab: { en: "Switch tabs", zh: "切换选项卡" },
   shortcut_wheel: {
-    en: "Focus a dropdown and scroll over it to change the selection.",
-    zh: "下拉框获得焦点后，将鼠标移到框上，滚动滚轮即可切换选项。",
+    en: "Scroll over a dropdown to change options. Move off it to scroll the page.",
+    zh: "鼠标移到下拉框上即可滚动切换选项，移出后可滚动页面。",
   },
   // ── App Shell ───────────────────────────────────────────
   app_title: { en: "SSA HDRify", zh: "SSA HDRify" },
