@@ -2,10 +2,13 @@ import { ASCII_CONTROL_CHARS, hasUnicodeControls } from "../../lib/unicode-contr
 import { parseFiniteNumberText } from "../../lib/strict-number";
 import {
   ASS_COLUMNS,
+  ASS_PROPERTIES,
   parseAssStyle,
+  validateProperty,
   validSelection,
   type Appearance,
   type AssProperty,
+  type StyleValues,
 } from "./ass-style";
 
 export type StyleSectionKind = "ass-v4-plus" | "ssa-v4";
@@ -530,13 +533,25 @@ function resolveAppearance(parsed: ParsedDocument, operations: StyleEditOperatio
   if (style.error !== null) {
     throw new StyleEditError("invalid-operation", "Invalid ASS style definition");
   }
+  return resolveTargets(
+    parsed,
+    appearance.fields,
+    (field) => style.values[ASS_COLUMNS.indexOf(field)]!
+  );
+}
+
+function resolveTargets(
+  parsed: ParsedDocument,
+  fields: readonly AssProperty[],
+  value: (field: AssProperty, index: number) => string
+) {
   if (parsed.section !== "ass-v4-plus") {
     throw new StyleEditError(
       "legacy-style",
       "Advanced editing requires [V4+ Styles]. Use quick edits for SSA."
     );
   }
-  return appearance.fields.map((field) => {
+  return fields.map((field) => {
     const index = parsed.format.indexOf(field.toLowerCase());
     if (index < 0) {
       throw new StyleEditError(
@@ -546,16 +561,36 @@ function resolveAppearance(parsed: ParsedDocument, operations: StyleEditOperatio
         field
       );
     }
-    return { field, index, after: style.values[ASS_COLUMNS.indexOf(field)]! };
+    return { field, index, after: value(field, index) };
   });
+}
+
+function currentProperty(
+  row: ParsedStyleRow,
+  current: StyleEditRow | undefined,
+  field: AssProperty,
+  index: number
+) {
+  const raw = row.fields[index]!;
+  assertRawStyleFieldSafe(raw, field, row.lineNumber);
+  const before =
+    current?.fieldChanges.find((change) => change.field === field)?.after ?? raw.trim();
+  if (before.length > 256) {
+    throw new StyleEditError(
+      "invalid-style-row",
+      `Existing ${field} is too long to preview`,
+      row.lineNumber
+    );
+  }
+  return before;
 }
 
 function projectRows(
   parsed: ParsedDocument,
   operations: StyleEditOperations,
-  staged?: ReadonlyMap<string, ProjectedStyleRow>
+  staged?: ReadonlyMap<string, ProjectedStyleRow>,
+  targets = resolveAppearance(parsed, operations)
 ): ProjectedStyleRow[] {
-  const targets = resolveAppearance(parsed, operations);
   const format = parsed.format;
   if (operations.fontFamily?.enabled && !format.includes("fontname")) {
     throw new StyleEditError(
@@ -578,17 +613,7 @@ function projectRows(
     const fontSizeBefore = current?.fontSizeAfter ?? row.fontSizeBefore;
     const fieldChanges: StyleFieldChange[] = [];
     for (const { field, index, after } of targets) {
-      const raw = row.fields[index]!;
-      assertRawStyleFieldSafe(raw, field, row.lineNumber);
-      const before =
-        current?.fieldChanges.find((change) => change.field === field)?.after ?? raw.trim();
-      if (before.length > 256) {
-        throw new StyleEditError(
-          "invalid-style-row",
-          `Existing ${field} is too long to preview`,
-          row.lineNumber
-        );
-      }
+      const before = currentProperty(row, current, field, index);
       if (before === after) continue;
       fieldChanges.push({ field, before, after });
     }
@@ -785,7 +810,10 @@ export function createStyleDocumentPlanner(content: string): StyleDocumentPlanne
 
 interface StyleDocumentPlanner {
   inspect: StyleDocumentInspection;
-  styles: readonly Pick<StyleEditRow, "id" | "styleName">[];
+  styles: readonly Pick<StyleEditRow, "id" | "styleName" | "lineNumber" | "section">[];
+  currentRows: () => StyleEditRow[];
+  readProperties: (id: string) => StyleValues;
+  stageProperties: (changes: StyleValues, ids: ReadonlySet<string>) => StyleDocumentPlanner;
   stagedRows: readonly StyleEditRow[];
   plan: (operations: StyleEditOperations) => StyleEditPlan;
   stage: (
@@ -810,11 +838,10 @@ function documentPlanner(
     const row = staged.get(id);
     return row ? [row] : [];
   });
-  function stage(
-    operations: StyleEditOperations,
+  function merge(
+    draft: ProjectedStyleRow[],
     selectedRowIds?: readonly string[] | ReadonlySet<string>
   ) {
-    const draft = projectRows(parsed, operations, staged);
     const selected = selectedIdSet(selectedRowIds, buildPlan(draft));
     const next = new Map(staged);
     for (const { source, publicRow } of draft) {
@@ -831,9 +858,46 @@ function documentPlanner(
     }
     return documentPlanner(parsed, next);
   }
+  function stage(
+    operations: StyleEditOperations,
+    selectedRowIds?: readonly string[] | ReadonlySet<string>
+  ) {
+    return merge(projectRows(parsed, operations, staged), selectedRowIds);
+  }
   return {
     inspect: { styleCount: parsed.rows.length },
-    styles: parsed.rows.map(({ id, styleName }) => ({ id, styleName })),
+    styles: parsed.rows.map(({ id, styleName, lineNumber, section }) => ({
+      id,
+      styleName,
+      lineNumber,
+      section,
+    })),
+    currentRows: () => projectRows(parsed, {}, staged, []).map((row) => row.publicRow),
+    readProperties(id) {
+      const row = parsed.rows.find((candidate) => candidate.id === id);
+      if (!row) throw new StyleEditError("unknown-row-selection", "Unknown style row");
+      const available = ASS_PROPERTIES.filter((field) =>
+        parsed.format.includes(field.toLowerCase())
+      );
+      const values: StyleValues = {};
+      const properties = resolveTargets(parsed, available, (field, index) =>
+        currentProperty(row, staged.get(id)?.publicRow, field, index)
+      );
+      for (const { field, after } of properties) values[field] = after;
+      return values;
+    },
+    stageProperties(changes, ids) {
+      const fields = Object.keys(changes);
+      if (
+        !validSelection(fields) ||
+        fields.some((field) => validateProperty(field, changes[field]!))
+      ) {
+        throw new StyleEditError("invalid-operation", "Invalid ASS property changes");
+      }
+      const targets = resolveTargets(parsed, fields, (field) => changes[field]!.trim());
+      const selected = { ...parsed, rows: parsed.rows.filter((row) => ids.has(row.id)) };
+      return merge(projectRows(selected, {}, staged, targets), ids);
+    },
     stagedRows: ordered.map(({ publicRow }) => publicRow),
     plan: (operations) => buildPlan(projectRows(parsed, operations, staged)),
     stage,

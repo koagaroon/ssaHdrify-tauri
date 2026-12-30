@@ -95,6 +95,76 @@ describe("standalone ASS style input", () => {
   });
 });
 
+describe("editing an existing ASS row", () => {
+  it("reads the declared columns and pending edits, leaving other rows, extra fields and spacing untouched", () => {
+    const base = createStyleDocumentPlanner(text);
+    const id = base.styles[0]!.id;
+    const ids = new Set([id]);
+    expect(base.readProperties(id)).toEqual({ Shadow: "1", Outline: "2", Fontsize: "44" });
+    const quick = base.stage({ fontSize: { enabled: true, targetSize: 48 } }, ids);
+    const staged = quick.stageProperties({ Outline: " 3.5 " }, ids);
+    expect(staged.readProperties(id)).toEqual({ Shadow: "1", Outline: "3.5", Fontsize: "48" });
+    expect(staged.render().content).toBe(
+      text.replace(" 2 , untouched, 44", " 3.5 , untouched, 48")
+    );
+    expect(staged.stageProperties({ Outline: "2", Fontsize: "44" }, ids).stagedRows).toEqual([]);
+    expect(base.render().content).toBe(text);
+  });
+
+  it("reads all standard fields and edits one of two rows sharing a name by exact row ID", () => {
+    const input = [
+      "[V4+ Styles]",
+      "Format: " + ASS_COLUMNS.join(","),
+      sample,
+      change("Fontsize", "45"),
+    ].join("\n");
+    const base = createStyleDocumentPlanner(input);
+    const id = base.styles[1]!.id;
+    expect(Object.keys(base.readProperties(id))).toEqual(ASS_PROPERTIES);
+    const next = base.stageProperties({ OutlineColour: "&H00010203" }, new Set([id]));
+    expect(next.render().content).toBe(
+      input.slice(0, input.lastIndexOf("Style:")) +
+        change("Fontsize", "45").replace("&H00404040", "&H00010203")
+    );
+    expect(next.stagedRows).toHaveLength(1);
+  });
+
+  it("rejects unknown rows, unavailable fields, unsafe input and legacy formats", () => {
+    const base = createStyleDocumentPlanner(text);
+    const ids = new Set([base.styles[0]!.id]);
+    expect(() => base.readProperties("unknown")).toThrow(/Unknown/);
+    expect(() => base.stageProperties({ Outline: "3" }, new Set(["unknown"]))).toThrow(
+      /does not exist/
+    );
+    expect(() => base.stageProperties({ OutlineColour: "&H00000000" }, ids)).toThrow(
+      /Missing selected column/
+    );
+    for (const value of ["Other,0", "Other\nStyle: Injected", "A\u202e", "", "A".repeat(129)]) {
+      expect(() => base.stageProperties({ Fontname: value }, ids)).toThrow(/Invalid ASS/);
+    }
+    for (const changes of [{}, { Name: "Rename" }, { Outline: "-1" }, { Shadow: "1,2" }]) {
+      expect(() => base.stageProperties(changes, ids)).toThrow(/Invalid ASS/);
+    }
+    const legacy = createStyleDocumentPlanner(text.replace("V4+ Styles", "V4 Styles"));
+    const legacyId = legacy.styles[0]!.id;
+    expect(() => legacy.readProperties(legacyId)).toThrow(/SSA/);
+    expect(() => legacy.stageProperties({ Outline: "1" }, new Set([legacyId]))).toThrow(/SSA/);
+    expect(base.render().content).toBe(text);
+  });
+
+  it("keeps nonstandard untouched values and refuses invisible controls in displayed fields", () => {
+    const source = text.replace("1, Subtitles", "custom, Subtitles");
+    const base = createStyleDocumentPlanner(source);
+    const id = base.styles[0]!.id;
+    expect(base.readProperties(id).Shadow).toBe("custom");
+    expect(base.stageProperties({ Outline: "3" }, new Set([id])).render().content).toBe(
+      source.replace(" 2 ,", " 3 ,")
+    );
+    const unsafe = createStyleDocumentPlanner(text.replace("1, Subtitles", "1\u200b, Subtitles"));
+    expect(() => unsafe.readProperties(unsafe.styles[0]!.id)).toThrow(/control/);
+  });
+});
+
 describe("advanced ASS projection", () => {
   it("previews just the selected properties in the destination's column order and applies only checked rows", () => {
     const planner = createStyleDocumentPlanner(text);

@@ -1,6 +1,6 @@
 .style-name-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 6px;
   max-height: 170px;
   overflow-y: auto;
@@ -18,6 +18,7 @@
 
 .style-name-group {
   min-width: 0;
+  flex-wrap: wrap;
   border: 1px solid var(--border-light);
   border-radius: 6px;
   padding: 4px 6px;
@@ -37,7 +38,7 @@
 }
 
 .style-name-group label {
-  min-width: 0;
+  min-width: min(100%, 154px);
   flex: 1;
 }
 
@@ -52,6 +53,108 @@
   color: var(--text-secondary);
   white-space: nowrap;
   font-size: 11px;
+}
+
+.style-edit-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+.style-edit-name:focus-visible,
+.style-existing-dialog input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+dialog.style-existing-dialog {
+  width: min(820px, 100% - 32px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.style-existing-dialog:not([open]) {
+  display: none;
+}
+
+.style-existing-dialog::backdrop {
+  background: color-mix(in srgb, var(--bg-app) 55%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.style-existing-dialog .modal-body {
+  flex: 0 1 auto;
+  min-height: 132px;
+}
+
+.style-existing-dialog .style-property-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(178px, 100%), 1fr));
+}
+
+.style-existing-dialog .style-property strong {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.style-existing-input,
+.style-existing-source,
+.style-existing-footer label,
+.style-existing-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.style-existing-source,
+.style-existing-actions {
+  flex-wrap: wrap;
+}
+
+.style-existing-source select {
+  flex: 1 1 150px;
+}
+
+.style-existing-input input[type="color"] {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 1px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.style-existing-footer {
+  display: grid;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.style-existing-actions span {
+  margin-right: auto;
+  color: var(--text-secondary);
+}
+
+.style-existing-dialog .style-preview-action {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+.style-existing-actions .style-preview-action:last-child:enabled {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
 }
 
 .style-action-bar {

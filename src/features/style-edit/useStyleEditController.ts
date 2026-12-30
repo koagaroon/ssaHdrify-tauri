@@ -31,7 +31,14 @@ import {
   type StyleEditRow,
 } from "./style-editor";
 import { deriveStyledPath } from "./style-output";
-import { ASS_PROPERTIES, parseAssStyle, validSelection, type Appearance } from "./ass-style";
+import {
+  ASS_PROPERTIES,
+  parseAssStyle,
+  validSelection,
+  type Appearance,
+  type StyleValues,
+} from "./ass-style";
+import type { ExistingStyle } from "./ExistingStyleDialog";
 import {
   filterAndDedupeStyleEditPaths,
   isStyleEditWriteDisabled,
@@ -113,6 +120,7 @@ export function useStyleEditController() {
   const [replaceSource, setReplaceSource] = useState(false);
   const [backupEnabled, setBackupEnabled] = useState(loadBackupPreference);
   const [discarding, setDiscarding] = useState(false);
+  const [editing, setEditing] = useState<ExistingStyle | null>(null);
   const [fontFamilyEnabled, setFontFamilyEnabled] = useState(false);
   const [targetFontFamily, setTargetFontFamily] = useState("");
   const [sourceFilterEnabled, setSourceFilterEnabled] = useState(false);
@@ -194,15 +202,19 @@ export function useStyleEditController() {
   }, [validation, advanced, appearance, fontFamilyEnabled, sourceFilterEnabled, fontSizeEnabled]);
 
   const groups = useMemo(() => {
-    const byName = new Map<string, { name: string; keys: string[]; files: Set<string> }>();
+    const byName = new Map<
+      string,
+      { name: string; keys: string[]; files: Set<string>; editable: boolean }
+    >();
     for (const file of loadedFiles) {
-      for (const { id, styleName } of file.planner.styles) {
+      for (const { id, styleName, section } of file.planner.styles) {
         let group = byName.get(styleName);
         if (!group) {
-          group = { name: styleName, keys: [], files: new Set() };
+          group = { name: styleName, keys: [], files: new Set(), editable: false };
           byName.set(styleName, group);
         }
         group.keys.push(rowKey(file.path, id));
+        if (section === "ass-v4-plus") group.editable = true;
         group.files.add(file.path);
       }
     }
@@ -223,7 +235,7 @@ export function useStyleEditController() {
   );
   const stagedCount = staged.length;
   const stagedFiles = useMemo(() => new Set(staged.map((row) => row.filePath)).size, [staged]);
-  const locked = stagedCount > 0 || discarding;
+  const locked = stagedCount > 0 || discarding || editing !== null;
   const preview = useMemo(() => {
     const rows: StylePreviewRow[] = [];
     const errors = new Map<string, StylePreviewError>();
@@ -238,9 +250,11 @@ export function useStyleEditController() {
       }
       try {
         outputPaths.set(file.path, outputPath);
-        if (!validation.valid) continue;
-        const plan = file.planner.plan(operations);
-        for (const row of plan.rows) {
+        if (validation.hasEnabledOperation && !validation.valid) continue;
+        const previewRows = validation.hasEnabledOperation
+          ? file.planner.plan(operations).rows
+          : file.planner.currentRows();
+        for (const row of previewRows) {
           rows.push({
             ...row,
             key: rowKey(file.path, row.id),
@@ -259,7 +273,7 @@ export function useStyleEditController() {
       }
     }
     return { rows, errors, outputPaths };
-  }, [loadedFiles, operations, validation.valid, replaceSource, t]);
+  }, [loadedFiles, operations, validation.hasEnabledOperation, validation.valid, replaceSource, t]);
 
   const changeableKeys = useMemo(
     () => new Set(preview.rows.filter((row) => row.willChange).map((row) => row.key)),
@@ -284,7 +298,7 @@ export function useStyleEditController() {
     return t("style_no_editable_styles");
   }, [fileCount, preview.errors.size, validation.hasEnabledOperation, validation.valid, t]);
 
-  const busy = analyzing || writing || discarding;
+  const busy = analyzing || writing || discarding || editing !== null;
   const applyDisabled = isStyleEditWriteDisabled({
     fileCount,
     busy,
@@ -324,6 +338,65 @@ export function useStyleEditController() {
     [allKeys]
   );
 
+  const stageBatch = useCallback(
+    (next: LoadedStyleFile[]) => {
+      setHistory((previous) => [...previous.slice(1 - MAX_UNDO), loadedFiles]);
+      setLoadedFiles(next);
+      clearRowSelection();
+      setDropError(null);
+    },
+    [loadedFiles, clearRowSelection]
+  );
+
+  const editStyle = useCallback(
+    (name: string, preferredKey?: string) => {
+      if (busy || busyRef.current) return;
+      const sources = loadedFiles.flatMap((file) =>
+        file.planner.styles
+          .filter((row) => row.styleName === name && row.section === "ass-v4-plus")
+          .map((row) => ({
+            key: rowKey(file.path, row.id),
+            fileName: file.name,
+            path: sanitizeForDialog(file.path),
+            line: row.lineNumber,
+            read: () => file.planner.readProperties(row.id),
+          }))
+      );
+      const first = sources[0];
+      if (!first) return;
+      pickGenerationRef.current += 1;
+      setEditing({ name, sources, initialKey: preferredKey ?? first.key });
+    },
+    [busy, loadedFiles]
+  );
+
+  function applyExisting(changes: StyleValues, sourceKey: string, allMatching: boolean) {
+    if (!editing || busyRef.current || !editing.sources.some((row) => row.key === sourceKey))
+      return t("style_row_parse_error");
+    const keys = new Set(allMatching ? editing.sources.map((row) => row.key) : [sourceKey]);
+    // Prepare every file before committing any part of this edit to the undo history.
+    const next: LoadedStyleFile[] = [];
+    for (const file of loadedFiles) {
+      const ids = new Set(
+        file.planner.styles.filter(({ id }) => keys.has(rowKey(file.path, id))).map(({ id }) => id)
+      );
+      try {
+        next.push(
+          ids.size ? { ...file, planner: file.planner.stageProperties(changes, ids) } : file
+        );
+      } catch (error) {
+        const reason =
+          error instanceof StyleEditError && error.property
+            ? t("style_existing_missing", t("style_field_" + error.property))
+            : sanitizeError(error);
+        return t("msg_style_parse_error", file.name, reason);
+      }
+    }
+    stageBatch(next);
+    setEditing(null);
+    return null;
+  }
+
   const handleApply = useCallback(() => {
     if (applyDisabled || busyRef.current) return;
     pickGenerationRef.current += 1;
@@ -335,11 +408,8 @@ export function useStyleEditController() {
       );
       return ids.size ? { ...file, planner: file.planner.stage(operations, ids) } : file;
     });
-    setHistory((previous) => [...previous.slice(1 - MAX_UNDO), loadedFiles]);
-    setLoadedFiles(next);
-    clearRowSelection();
-    setDropError(null);
-  }, [applyDisabled, loadedFiles, operations, selectedRows, clearRowSelection]);
+    stageBatch(next);
+  }, [applyDisabled, loadedFiles, operations, selectedRows, stageBatch]);
 
   const handleUndo = useCallback(() => {
     const previous = history.at(-1);
@@ -866,7 +936,14 @@ export function useStyleEditController() {
       return { kind: "pending", message: t("style_staged", stagedCount, stagedFiles) };
     }
     if (!validation.hasEnabledOperation) {
-      return { kind: "pending", message: t("status_style_needs_operation") };
+      return {
+        kind: "pending",
+        message: t(
+          groups.some((group) => group.editable)
+            ? "style_click_name"
+            : "status_style_needs_operation"
+        ),
+      };
     }
     if (!validation.valid) {
       return { kind: "error", message: t("status_style_invalid_operation") };
@@ -887,6 +964,7 @@ export function useStyleEditController() {
     writing,
     progress,
     lastActionResult,
+    groups,
     validation.hasEnabledOperation,
     validation.valid,
     preview.errors.size,
@@ -928,6 +1006,10 @@ export function useStyleEditController() {
     preview,
     groups,
     selectGroup,
+    editing,
+    editStyle,
+    closeEditor: () => setEditing(null),
+    applyExisting,
     excludedRows,
     staged,
     stagedCount,

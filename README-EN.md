@@ -81,13 +81,13 @@ The project supports Windows 10/11 x64 only, including source builds and release
 
 ## Features
 
-| Tab                                               | Description                                                                                                                                                                   |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **[HDR Color Conversion](#hdr-color-conversion)** | Convert subtitle colors for BT.2100 PQ or HLG playback.                                                                                                                       |
-| **[Timing Shift](#timing-shift)**                 | Shift subtitles in batches. Use a single offset (optionally after a chosen time) or import a `.json` or `.csv` timing map and preview the results.                            |
-| **[Font Embedding](#font-embedding)**             | Identify fonts used by a subtitle, find them in local or system sources and embed the required subsets in the ASS file.                                                       |
-| **[Batch Rename](#batch-rename)**                 | Match subtitles to video filenames. Adjust pairings manually or keep several languages as separate subtitle files for one video.                                              |
-| **[Style Edit](#style-edit)**                     | Change fonts and sizes in ASS and SSA. On desktop, select styles across files by name, apply different ASS presets to each group, review the combined changes and write once. |
+| Tab                                               | Description                                                                                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **[HDR Color Conversion](#hdr-color-conversion)** | Convert subtitle colors for BT.2100 PQ or HLG playback.                                                                                                                                                 |
+| **[Timing Shift](#timing-shift)**                 | Shift subtitles in batches. Use a single offset (optionally after a chosen time) or import a `.json` or `.csv` timing map and preview the results.                                                      |
+| **[Font Embedding](#font-embedding)**             | Identify fonts used by a subtitle, find them in local or system sources and embed the required subsets in the ASS file.                                                                                 |
+| **[Batch Rename](#batch-rename)**                 | Match subtitles to video filenames. Adjust pairings manually or keep several languages as separate subtitle files for one video.                                                                        |
+| **[Style Edit](#style-edit)**                     | Change fonts and sizes in ASS and SSA. On desktop, edit an existing ASS style, change selected properties across files by name, or apply presets to groups. Review the combined changes and write once. |
 
 > [!TIP]
 > **Non-ASCII paths are fully supported** — File paths containing Chinese, Japanese, or other non-ASCII characters are handled correctly. Tauri and Rust use native Unicode APIs under the hood.
@@ -205,7 +205,17 @@ Skera preserves localized font names and changes in character width across font 
 
 ### Style Edit
 
-Select one or more subtitle files in **Style Edit**. In either mode, use **Apply changes** to keep a group of edits in memory. Only **Write** saves them to disk.
+Select one or more subtitle files in **Style Edit**. **Apply changes** puts edits in the preview. You can **Undo** them before choosing **Write** to save the files.
+
+#### Edit an existing ASS style
+
+To darken the outline across a season, you can start with one episode and skip creating a preset.
+
+1. Click the style name in that episode’s preview row, or click **Edit style** under **Select by style name**. If several rows share a name, choose a file and line under **Starting style**. The editor shows the properties present in that row, including edits already applied in the preview.
+2. Click the swatch beside **Outline color** or type a color in `&HAABBGGRR` format. The picker keeps the starting row’s transparency. To switch to a different row after editing, choose **Reset values** first.
+3. By default, only the starting row changes. To update the whole season, check **Apply to all … ASS rows with this name across the loaded files** and click **Apply changes**. Each matching row gets the new outline color, including its transparency. Other properties, such as each episode’s font and size, stay as they were. If a target lacks a changed property, the app applies none of this batch.
+
+#### Quick edit and Advanced ASS
 
 - **Quick edit** (ASS or SSA) changes the font family, size or both. You can limit font replacement to one source family.
 - **Advanced ASS** (desktop) accepts one standard ASS `Style:` line. Paste your own or click **Use example**, then edit individual values below the line.
