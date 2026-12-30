@@ -1,9 +1,9 @@
 //! Opt-in replacement of a previewed ASS/SSA file. Keep the original in place
-//! until the backup and edited bytes have both been flushed successfully.
+//! until the edited bytes and any requested backup have been flushed successfully.
 
 use super::{
     check_scope_allows, check_scope_allows_resolved, path_extension_lower, validate_output_path,
-    MAX_TEXT_SIZE,
+    StyleReplacement, MAX_TEXT_SIZE,
 };
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -94,28 +94,16 @@ fn create_exclusive(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-pub(super) fn replace(
-    original: File,
+fn save_backup(
+    original: &File,
     original_len: u64,
-    source_path: &str,
-    source_parent: &Path,
-    edited: &[u8],
+    backup_name: &str,
     is_allowed: &impl Fn(&Path) -> bool,
-) -> Result<(), String> {
-    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
-    let source = Path::new(source_path);
-    let backup_name = format!("{source_path}.bak");
-    let backup = Path::new(&backup_name);
-    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let temp = source.with_file_name(format!("ssahdrify-{}-{id}.tmp", std::process::id()));
-    for (path, label) in [(backup, "Backup"), (temp.as_path(), "Temporary output")] {
-        validate_output_path(&path.to_string_lossy(), label)?;
-        check_scope_allows(is_allowed, path, label)?;
-        check_scope_allows_resolved(is_allowed, path, label)?;
-    }
-
-    // Back up the locked bytes verbatim, including the original encoding and BOM.
-    // Hold the exclusive backup handle until after the final rename.
+) -> Result<File, String> {
+    let backup = Path::new(backup_name);
+    validate_output_path(backup_name, "Backup")?;
+    check_scope_allows(is_allowed, backup, "Backup")?;
+    check_scope_allows_resolved(is_allowed, backup, "Backup")?;
     let mut saved = create_exclusive(backup).map_err(|e| {
         if e.kind() == io::ErrorKind::AlreadyExists {
             format!("Backup already exists at {backup_name}. Move it to a safe location before retrying, or save a new copy.")
@@ -123,7 +111,7 @@ pub(super) fn replace(
             format!("Cannot create backup {backup_name}. Source unchanged. {e}")
         }
     })?;
-    let mut reader = (&original).take(MAX_TEXT_SIZE + 1);
+    let mut reader = original.take(MAX_TEXT_SIZE + 1);
     let backup_result = io::copy(&mut reader, &mut saved).and_then(|written| {
         if written != original_len {
             return Err(io::Error::other("Source size changed during backup"));
@@ -135,13 +123,42 @@ pub(super) fn replace(
             "Source unchanged. Backup may be incomplete. Check {backup_name} before retrying. {e}"
         )
     })?;
+    Ok(saved)
+}
+
+pub(super) fn replace(
+    original: File,
+    original_len: u64,
+    mode: StyleReplacement,
+    source_path: &str,
+    source_parent: &Path,
+    edited: &[u8],
+    is_allowed: &impl Fn(&Path) -> bool,
+) -> Result<(), String> {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let source = Path::new(source_path);
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let temp = source.with_file_name(format!("ssahdrify-{}-{id}.tmp", std::process::id()));
+    validate_output_path(&temp.to_string_lossy(), "Temporary output")?;
+    check_scope_allows(is_allowed, &temp, "Temporary output")?;
+    check_scope_allows_resolved(is_allowed, &temp, "Temporary output")?;
+
+    // Hold the exclusive backup handle until after the final rename.
+    let (_saved, backup_hint) = match mode {
+        StyleReplacement::WithBackup => {
+            let name = format!("{source_path}.bak");
+            let saved = save_backup(&original, original_len, &name, is_allowed)?;
+            (Some(saved), format!("Keep the original backup at {name}."))
+        }
+        StyleReplacement::WithoutBackup => (None, "No backup was created.".to_string()),
+    };
 
     let mut staged = create_exclusive(&temp).map_err(|e| {
-        format!("Cannot create temporary output. Source unchanged. Keep the backup at {backup_name}. {e}")
+        format!("Cannot create temporary output. Source unchanged. {backup_hint} {e}")
     })?;
     let recovery = |e: io::Error| {
         format!(
-            "Replacement failed. Keep the original backup at {backup_name}. Check the source and temporary file {} before retrying. {e}",
+            "Replacement failed. {backup_hint} Check the source and temporary file {} before retrying. {e}",
             temp.display()
         )
     };

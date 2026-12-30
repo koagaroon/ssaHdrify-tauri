@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import "./style-workflow.css";
 
 import { SubtitleEncodingControls } from "../../lib/SubtitleEncodingControls";
@@ -9,6 +9,7 @@ import { PreviewTable, type PreviewTableColumn } from "../../lib/PreviewTable";
 import { renderSubtitleFileStrip } from "../../lib/subtitle-file-strip";
 import { STYLE_EDIT_MAX_FONT_SIZE, STYLE_EDIT_MIN_FONT_SIZE } from "./style-ui-state";
 import { AdvancedStyle, PropertyPreview } from "./AdvancedStyle";
+import { ExistingStyleDialog } from "./ExistingStyleDialog";
 import {
   familyErrorKey,
   safeFileName,
@@ -62,6 +63,10 @@ export default function StyleEdit() {
     preview,
     groups,
     selectGroup,
+    editing,
+    editStyle,
+    closeEditor,
+    applyExisting,
     excludedRows,
     staged,
     stagedCount,
@@ -69,6 +74,8 @@ export default function StyleEdit() {
     locked,
     replaceSource,
     setReplaceSource,
+    backupEnabled,
+    changeBackupPreference,
     handleApply,
     applyDisabled,
     handleUndo,
@@ -100,6 +107,25 @@ export default function StyleEdit() {
     logScrollRef,
   } = useStyleEditController();
 
+  const styleCell = useCallback(
+    (row: StylePreviewRow) =>
+      row.section === "ass-v4-plus" ? (
+        <button
+          type="button"
+          className="style-edit-name"
+          title={row.styleName}
+          aria-label={t("style_edit_row", row.styleName, row.fileName, row.lineNumber)}
+          onClick={() => editStyle(row.styleName, row.key)}
+          disabled={analyzing || writing}
+        >
+          <bdi>{row.styleName}</bdi>
+        </button>
+      ) : (
+        <bdi title={row.styleName}>{row.styleName}</bdi>
+      ),
+    [analyzing, writing, editStyle, t]
+  );
+
   const previewColumns = useMemo<PreviewTableColumn<StylePreviewRow>[]>(
     () => [
       {
@@ -126,7 +152,7 @@ export default function StyleEdit() {
         key: "style",
         header: t("style_col_style"),
         width: "minmax(80px, 0.7fr)",
-        render: (row) => <span title={row.styleName}>{row.styleName}</span>,
+        render: styleCell,
       },
       ...(advanced
         ? [
@@ -184,7 +210,7 @@ export default function StyleEdit() {
         ),
       },
     ],
-    [advanced, selectedRows, analyzing, writing, toggleRowSelection, t]
+    [advanced, selectedRows, analyzing, writing, toggleRowSelection, styleCell, t]
   );
 
   const stagedColumns: PreviewTableColumn<StylePreviewRow>[] = [
@@ -198,7 +224,7 @@ export default function StyleEdit() {
       key: "style",
       header: t("style_col_style"),
       width: "minmax(56px, 0.8fr)",
-      render: (row) => <bdi title={row.styleName}>{row.styleName}</bdi>,
+      render: styleCell,
     },
     {
       key: "changes",
@@ -210,6 +236,9 @@ export default function StyleEdit() {
 
   return (
     <div className="style-workflow space-y-4">
+      {editing && (
+        <ExistingStyleDialog style={editing} onApply={applyExisting} onCancel={closeEditor} />
+      )}
       {renderSubtitleFileStrip({
         dropZoneRef,
         fileContainerRef,
@@ -391,8 +420,14 @@ export default function StyleEdit() {
           </div>
         )}
         <div className="style-edit-note mt-3">{t("style_inline_untouched")}</div>
-        <div className="style-edit-note">
-          {t(replaceSource ? "style_backup_note" : "style_output_note")}
+        <div id="style-output-note" className="style-edit-note">
+          {t(
+            !replaceSource
+              ? "style_output_note"
+              : backupEnabled
+                ? "style_backup_note"
+                : "style_no_backup_note"
+          )}
         </div>
       </section>
 
@@ -403,7 +438,7 @@ export default function StyleEdit() {
             <span>{t("style_by_name_hint")}</span>
           </div>
           <div className="style-name-groups">
-            {groups.map(({ name, keys, files }) => {
+            {groups.map(({ name, keys, files, editable }) => {
               const checked = keys.filter((key) => !excludedRows.has(key)).length;
               return (
                 <div className="style-name-group" key={name}>
@@ -432,6 +467,17 @@ export default function StyleEdit() {
                   >
                     {t("style_only")}
                   </button>
+                  {editable && (
+                    <button
+                      type="button"
+                      className="style-preview-action"
+                      disabled={analyzing || writing}
+                      aria-label={t("style_edit_name", name)}
+                      onClick={() => editStyle(name)}
+                    >
+                      {t("style_edit_existing")}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -441,7 +487,11 @@ export default function StyleEdit() {
 
       <PreviewTable
         rows={preview.rows}
-        columns={previewColumns}
+        columns={
+          validation.hasEnabledOperation
+            ? previewColumns
+            : previewColumns.filter(({ key }) => key !== "select" && key !== "result")
+        }
         rowKey={(row) => row.key}
         maxHeight="300px"
         className="style-preview-table"
@@ -449,8 +499,10 @@ export default function StyleEdit() {
         title={
           <div className="style-preview-title">
             <span className="style-preview-title-summary">
-              {t("style_preview_title", preview.rows.length, fileCount)} ·{" "}
-              {t("style_preview_change_summary", effectiveSelectedCount)}
+              {t("style_preview_title", preview.rows.length, fileCount)}
+              {validation.hasEnabledOperation
+                ? " · " + t("style_preview_change_summary", effectiveSelectedCount)
+                : groups.some((group) => group.editable) && " · " + t("style_click_name")}
             </span>
             <span className="style-preview-title-actions">
               <button
@@ -545,10 +597,11 @@ export default function StyleEdit() {
             {t("style_undo")}
             <kbd>Ctrl+Z</kbd>
           </button>
-          <label title={t("style_backup_note")}>
+          <label>
             <input
               id="style-replace"
               type="checkbox"
+              aria-describedby="style-output-note"
               disabled={analyzing || writing || !fileCount}
               checked={replaceSource}
               onChange={(event) => {
@@ -558,6 +611,19 @@ export default function StyleEdit() {
             />
             {t("style_replace")}
           </label>
+          {replaceSource && (
+            <label title={t("style_backup_note")}>
+              <input
+                id="style-backup"
+                type="checkbox"
+                aria-describedby="style-output-note"
+                disabled={analyzing || writing || !fileCount}
+                checked={backupEnabled}
+                onChange={(event) => changeBackupPreference(event.target.checked)}
+              />
+              {t("style_backup")}
+            </label>
+          )}
           {writing && (
             <button type="button" onClick={requestCancel} className="style-preview-action">
               {t("btn_cancel")}

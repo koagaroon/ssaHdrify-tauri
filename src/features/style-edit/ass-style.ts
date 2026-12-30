@@ -27,6 +27,7 @@ export const ASS_PROPERTIES = [
 ] as const;
 
 export type AssProperty = (typeof ASS_PROPERTIES)[number];
+export type StyleValues = Partial<Record<AssProperty, string>>;
 export const ASS_COLUMNS = ["Name", ...ASS_PROPERTIES] as const;
 type Column = (typeof ASS_COLUMNS)[number];
 export const MAX_STYLE_LINE = 2048;
@@ -95,6 +96,11 @@ function validateValue(column: Column, value: string) {
     case "Angle":
       return Math.abs(n) <= 10000 ? null : "signed";
   }
+}
+
+export function validateProperty(field: AssProperty, value: string) {
+  if (typeof value !== "string" || value.includes(",") || unsafeStyleText(value)) return "text";
+  return validateValue(field, value.trim());
 }
 
 export function parseAssStyle(line: string) {

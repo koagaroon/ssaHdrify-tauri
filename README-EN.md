@@ -81,13 +81,13 @@ The project supports Windows 10/11 x64 only, including source builds and release
 
 ## Features
 
-| Tab                                               | Description                                                                                                                                                                   |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **[HDR Color Conversion](#hdr-color-conversion)** | Convert subtitle colors for BT.2100 PQ or HLG playback.                                                                                                                       |
-| **[Timing Shift](#timing-shift)**                 | Shift subtitles in batches. Use a single offset (optionally after a chosen time) or import a `.json` or `.csv` timing map and preview the results.                            |
-| **[Font Embedding](#font-embedding)**             | Identify fonts used by a subtitle, find them in local or system sources and embed the required subsets in the ASS file.                                                       |
-| **[Batch Rename](#batch-rename)**                 | Match subtitles to video filenames. Adjust pairings manually or keep several languages as separate subtitle files for one video.                                              |
-| **[Style Edit](#style-edit)**                     | Change fonts and sizes in ASS and SSA. On desktop, select styles across files by name, apply different ASS presets to each group, review the combined changes and write once. |
+| Tab                                               | Description                                                                                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **[HDR Color Conversion](#hdr-color-conversion)** | Convert subtitle colors for BT.2100 PQ or HLG playback.                                                                                                                                                 |
+| **[Timing Shift](#timing-shift)**                 | Shift subtitles in batches. Use a single offset (optionally after a chosen time) or import a `.json` or `.csv` timing map and preview the results.                                                      |
+| **[Font Embedding](#font-embedding)**             | Identify fonts used by a subtitle, find them in local or system sources and embed the required subsets in the ASS file.                                                                                 |
+| **[Batch Rename](#batch-rename)**                 | Match subtitles to video filenames. Adjust pairings manually or keep several languages as separate subtitle files for one video.                                                                        |
+| **[Style Edit](#style-edit)**                     | Change fonts and sizes in ASS and SSA. On desktop, edit an existing ASS style, change selected properties across files by name, or apply presets to groups. Review the combined changes and write once. |
 
 > [!TIP]
 > **Non-ASCII paths are fully supported** — File paths containing Chinese, Japanese, or other non-ASCII characters are handled correctly. Tauri and Rust use native Unicode APIs under the hood.
@@ -135,7 +135,7 @@ Open **Appearance** in the top-right corner. Choose **Cool gray** (default) or *
 | `Ctrl+Enter`                   | Apply the current Style Edit changes in memory         |
 | `Ctrl+Z`                       | Undo the last applied style change outside text fields |
 
-To switch presets with the mouse wheel, focus the dropdown and scroll vertically over it without holding any keys. Single-choice dropdowns skip disabled options and stop at either end. Scroll elsewhere to move the page.
+Hover over a single-choice dropdown, such as the preset list, and scroll to change options without clicking. The wheel skips disabled options and stops at either end without scrolling the page. Move the pointer outside the dropdown to scroll the page. Moving across a dropdown while typing leaves the text field focused.
 
 <a name="字幕编码与写入确认--subtitle-encoding-and-file-changes"></a>
 
@@ -205,7 +205,17 @@ Skera preserves localized font names and changes in character width across font 
 
 ### Style Edit
 
-Select one or more subtitle files in **Style Edit**. In either mode, use **Apply changes** to keep a group of edits in memory. Only **Write** saves them to disk.
+Select one or more subtitle files in **Style Edit**. **Apply changes** puts edits in the preview. You can **Undo** them before choosing **Write** to save the files.
+
+#### Edit an existing ASS style
+
+To darken the outline across a season, you can start with one episode and skip creating a preset.
+
+1. Click the style name in that episode’s preview row, or click **Edit style** under **Select by style name**. If several rows share a name, choose a file and line under **Starting style**. The editor shows the properties present in that row, including edits already applied in the preview.
+2. Click the swatch beside **Outline color** or type a color in `&HAABBGGRR` format. The picker keeps the starting row’s transparency. To switch to a different row after editing, choose **Reset values** first.
+3. By default, only the starting row changes. To update the whole season, check **Apply to all … ASS rows with this name across the loaded files** and click **Apply changes**. Each matching row gets the new outline color, including its transparency. Other properties, such as each episode’s font and size, stay as they were. If a target lacks a changed property, the app applies none of this batch.
+
+#### Quick edit and Advanced ASS
 
 - **Quick edit** (ASS or SSA) changes the font family, size or both. You can limit font replacement to one source family.
 - **Advanced ASS** (desktop) accepts one standard ASS `Style:` line. Paste your own or click **Use example**, then edit individual values below the line.
@@ -232,9 +242,11 @@ For bilingual dialogue, use **Only** on the Chinese style, apply its preset, the
 By default, **Write** creates `.styled.ass` or `.styled.ssa` files beside the originals and leaves existing outputs untouched. The `style-edit` command continues to write to separate files.
 
 > [!WARNING]
-> **Replace originals** is optional and available only in the desktop app. Review the affected files and confirm before writing. The app saves a backup beside each file before replacing it. For example, `episode.ass` gets a backup named `episode.ass.bak`. If the initial check finds an existing backup, the whole batch stops before writing. Move that backup somewhere safe or save new copies instead.
+> **Replace originals** is available only in the desktop app. **Backups are off by default.** Without a backup, you cannot undo an overwrite. Existing `.bak` files stay untouched. Review the file list and backup choice before confirming.
 >
 > Once writing starts, cancelling leaves completed changes in place. Check each file’s result. Successfully replaced files leave the list. Unfinished edits remain available.
+>
+> To keep a backup, select **Replace originals**, then **Keep a backup (.bak)**. The app remembers the backup setting and asks you to confirm each batch. With backups on, it saves a copy of each original in the same folder. For example, `episode.ass` gets a backup named `episode.ass.bak`. If the initial check finds an existing backup, the whole batch stops before writing. Move that backup somewhere safe or save new copies instead.
 >
 > If a backup fails, it may be incomplete. Verify the backup before using it. To restore the original, first move the edited `episode.ass` aside. Then rename `episode.ass.bak` to `episode.ass` in the original folder.
 

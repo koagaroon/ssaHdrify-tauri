@@ -11,7 +11,9 @@ import BatchRename from "../features/batch-rename/BatchRename";
 import { SubtitleEncodingControls } from "./SubtitleEncodingControls";
 import StyleEdit from "../features/style-edit/StyleEdit";
 import { AdvancedStyle } from "../features/style-edit/AdvancedStyle";
-import { PreviewTable } from "./PreviewTable";
+import { ExistingStyleDialog } from "../features/style-edit/ExistingStyleDialog";
+import type { StylePreviewRow } from "../features/style-edit/useStyleEditController";
+import { PreviewTable, type PreviewTableProps } from "./PreviewTable";
 import { EXAMPLE_STYLE } from "../features/style-edit/ass-style";
 import type { Status, StatusTab } from "./StatusContext";
 import {
@@ -132,13 +134,16 @@ vi.mock("@tauri-apps/api/core", () => ({
       const destination = String(args.outputPath);
       const source = String(args.sourcePath);
       state.onWrite?.(destination);
-      state.attempts.push({ path: destination, overwrite: args.replaceSource === true });
+      const replacement = args.replacement;
+      state.attempts.push({ path: destination, overwrite: replacement !== undefined });
       if (!state.files.has(source)) throw new Error("Missing input");
       if (args.expectedRevision !== `rev:${source}`) throw new Error("Source changed");
-      if (args.replaceSource === true) {
-        if (source !== destination || state.files.has(source + ".bak"))
-          throw new Error("Unsafe replacement");
-        state.files.set(source + ".bak", state.files.get(source)!);
+      if (replacement === "withBackup" || replacement === "withoutBackup") {
+        if (source !== destination) throw new Error("Unsafe replacement");
+        if (replacement === "withBackup") {
+          if (state.files.has(source + ".bak")) throw new Error("Backup exists");
+          state.files.set(source + ".bak", state.files.get(source)!);
+        }
       } else if (state.files.has(destination)) throw new Error("Destination already exists");
       state.files.set(destination, String(args.content));
       return;
@@ -1166,6 +1171,17 @@ describe("partial batch failure status and style controls", () => {
 });
 
 describe("Style Edit write preparation", () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+    return () => {
+      vi.unstubAllGlobals();
+    };
+  });
+
   const source = (n = 1) => inputPath(`style-ep${n}.ass`);
   const output = (n = 1) => inputPath(`style-ep${n}.styled.ass`);
 
@@ -1220,6 +1236,139 @@ describe("Style Edit write preparation", () => {
       target: { checked: true },
     });
   }
+
+  function backupCheckbox() {
+    return renderStyle().find((entry) => entry.props.id === "style-backup")?.props;
+  }
+
+  function setBackup(checked: boolean) {
+    backupCheckbox()!.onChange!({ target: { checked } });
+  }
+
+  const originalA = assSubtitle
+    .replace("Bold, Italic", "OutlineColour, Outline")
+    .replace("Fixture,20,0,0", "Fixture,20,&H7F001122,1");
+  const originalB = originalA.replace("Fixture,20,&H7F001122,1", "Other,42,&HFF123456,3");
+
+  async function openExisting(second = originalB) {
+    state.files.set(source(), originalA);
+    state.files.set(source(2), second);
+    renderStyle();
+    await state.onDrop!([source(), source(2)]);
+    labeled("style_edit_existing").onClick!();
+  }
+
+  function existingProps() {
+    return renderStyle().find((entry) => entry.type === ExistingStyleDialog)!
+      .props as unknown as ComponentProps<typeof ExistingStyleDialog>;
+  }
+
+  function dialogControls() {
+    const nodes = elements(ExistingStyleDialog(existingProps()));
+    return {
+      input: (id: string) => nodes.find((entry) => entry.props.id === id)!.props,
+      apply: nodes.find(
+        (entry) => entry.type === "button" && entry.props.children === "style_apply"
+      )!.props,
+      all: nodes.find((entry) => entry.props.type === "checkbox")?.props,
+      color: nodes.find((entry) => entry.props.type === "color")?.props,
+      cancel: nodes.find(
+        (entry) => entry.type === "button" && entry.props.children === "btn_cancel"
+      )!.props,
+      reset: nodes.find(
+        (entry) => entry.type === "button" && entry.props.children === "style_existing_reset"
+      )!.props,
+    };
+  }
+
+  it("opens the exact style clicked directly in the preview before choosing any operation", async () => {
+    state.files.set(source(), originalA);
+    state.files.set(source(2), originalB);
+    renderStyle();
+    await state.onDrop!([source(), source(2)]);
+    const preview = renderStyle().find((entry) => entry.type === PreviewTable)!
+      .props as unknown as PreviewTableProps<StylePreviewRow>;
+    expect(preview.rows.map((row) => row.willChange)).toEqual([false, false]);
+    const column = preview.columns.find((column) => column.key === "style")!;
+    const button = elements(column.render(preview.rows[1]!, 1)).find(
+      (entry) => entry.type === "button"
+    )!;
+    button.props.onClick!();
+    expect(dialogControls().input("existing-Fontname").value).toBe("Other");
+    expect(dialogControls().input("existing-Outline").value).toBe("3");
+    expect(dialogControls().apply.disabled).toBe(true);
+    expect(state.attempts).toEqual([]);
+  });
+
+  it("loads the chosen row without a preset, guards the draft and saves only that row by default", async () => {
+    await openExisting();
+    expect(dialogControls().input("existing-Fontname").value).toBe("Fixture");
+    expect(dialogControls().apply.disabled).toBe(true);
+    dialogControls().input("existing-source").onChange!({ target: { selectedIndex: 1 } });
+    expect(dialogControls().input("existing-Fontname").value).toBe("Other");
+    expect(dialogControls().all?.checked).toBe(false);
+    dialogControls().input("existing-Fontname").onChange!({ target: { value: "Bad,Name" } });
+    expect(dialogControls().apply.disabled).toBe(true);
+    expect(dialogControls().input("existing-source").disabled).toBe(true);
+    dialogControls().reset.onClick!();
+    expect(dialogControls().input("existing-Fontname").value).toBe("Other");
+    const width = (value: string) =>
+      dialogControls().input("existing-Outline").onChange!({ target: { value } });
+    width("5");
+    expect(dialogControls().apply.disabled).toBe(false);
+    width("3");
+    expect(dialogControls().apply.disabled).toBe(true);
+    width("2.5");
+    dialogControls().apply.onClick!();
+    expect(state.attempts).toEqual([]);
+    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.has(output())).toBe(false);
+    expect(state.files.get(output(2))).toBe(originalB.replace("&HFF123456,3", "&HFF123456,2.5"));
+  });
+
+  it("uses the picker in RGB order, keeps the starting alpha and applies only changed fields to same-name rows", async () => {
+    await openExisting();
+    expect(dialogControls().color?.value).toBe("#221100");
+    dialogControls().color!.onChange!({ target: { value: "#abcdef" } });
+    expect(dialogControls().input("existing-OutlineColour").value).toBe("&H7FEFCDAB");
+    dialogControls().all!.onChange!({ target: { checked: true } });
+    dialogControls().apply.onClick!();
+    expect(state.attempts).toEqual([]);
+    expect(labeled("style_undo").disabled).toBe(false);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.get(output())).toBe(originalA.replace("&H7F001122", "&H7FEFCDAB"));
+    expect(state.files.get(output(2))).toBe(originalB.replace("&HFF123456", "&H7FEFCDAB"));
+    expect(state.files.get(source())).toBe(originalA);
+    expect(state.files.get(source(2))).toBe(originalB);
+  });
+
+  it("keeps all files unstaged on a missing target property and can retry on just the source", async () => {
+    await openExisting(assSubtitle);
+    dialogControls().input("existing-Outline").onChange!({ target: { value: "3" } });
+    dialogControls().all!.onChange!({ target: { checked: true } });
+    dialogControls().apply.onClick!();
+    expect(state.translations.some((item) => item.key === "style_existing_missing")).toBe(true);
+    expect(existingProps().style.sources[0]!.read().Outline).toBe("1");
+    dialogControls().all!.onChange!({ target: { checked: false } });
+    dialogControls().apply.onClick!();
+    expect(labeled("btn_write_style_edits").disabled).toBe(false);
+    labeled("style_undo").onClick!();
+    expect(labeled("btn_write_style_edits").disabled).toBe(true);
+    expect(state.attempts).toEqual([]);
+  });
+
+  it("cancels the single-row dialog without changing earlier staged edits", async () => {
+    await prepareStyle();
+    applySelection();
+    labeled("style_edit_existing").onClick!();
+    expect(dialogControls().all).toBeUndefined();
+    expect(dialogControls().input("existing-Fontname").value).toBe("Microsoft YaHei");
+    dialogControls().input("existing-Fontname").onChange!({ target: { value: "Discarded" } });
+    dialogControls().cancel.onClick!();
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.get(output())).toBe(assSubtitle.replace("Fixture", "Microsoft YaHei"));
+  });
 
   it("previews and writes only checked ASS properties without leaking quick edits", async () => {
     const input = assSubtitle.replace("Bold, Italic", "Outline, Italic");
@@ -1502,10 +1651,70 @@ describe("Style Edit write preparation", () => {
     expect(state.files.get(output())).toBe(assSubtitle.replace("Fixture", "Microsoft YaHei"));
   });
 
-  it("refuses the entire replacement batch before confirmation when even one backup exists", async () => {
+  it("confirms replacement without backups by default and never probes or touches old backups", async () => {
+    await prepareStyle(2);
+    applySelection();
+    expect(backupCheckbox()).toBeUndefined();
+    replaceOriginals();
+    expect(backupCheckbox()?.checked).toBe(false);
+    state.files.set(source(2) + ".bak", "older backup");
+    const probe = vi.fn(async () => true);
+    state.probe = probe;
+    state.ask.mockResolvedValueOnce(false);
+    const pending = labeled("btn_write_style_edits").onClick!();
+    expect(backupCheckbox()?.disabled).toBe(true);
+    await pending;
+    expect(state.ask).toHaveBeenCalledWith(
+      ["style_confirm_replace_without_backup", "", source(), source(2)].join("\n"),
+      expect.objectContaining({ action: "overwrite" })
+    );
+    expect(state.attempts).toEqual([]);
+    expect(state.files.get(source())).toBe(assSubtitle);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.ask).toHaveBeenCalledTimes(2);
+    expect(probe).not.toHaveBeenCalled();
+    expect(state.files.get(source())).toContain("Microsoft YaHei");
+    expect(state.files.get(source(2))).toContain("Microsoft YaHei");
+    expect(state.files.has(source() + ".bak")).toBe(false);
+    expect(state.files.get(source(2) + ".bak")).toBe("older backup");
+    expect(state.log).not.toHaveBeenCalledWith("style_backup_created", "info");
+    expect(state.styleFiles).toBeNull();
+  });
+
+  it("remembers the backup preference across restarts but never remembers overwrite consent", async () => {
+    await prepareStyle();
+    for (const enabled of [true, false]) {
+      replaceOriginals();
+      setBackup(enabled);
+      state.values = [];
+      state.styleFiles = null;
+      await prepareStyle();
+      expect(renderStyle().find((entry) => entry.props.id === "style-replace")!.props.checked).toBe(
+        false
+      );
+      expect(backupCheckbox()).toBeUndefined();
+      replaceOriginals();
+      expect(backupCheckbox()?.checked).toBe(enabled);
+    }
+  });
+
+  it("keeps the selected backup option for the session if preferences are unavailable", async () => {
+    vi.stubGlobal("localStorage", undefined);
+    await prepareStyle();
+    applySelection();
+    replaceOriginals();
+    expect(backupCheckbox()?.checked).toBe(false);
+    setBackup(true);
+    expect(state.log).toHaveBeenCalledWith("style_backup_session_only", "warn");
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.get(source() + ".bak")).toBe(assSubtitle);
+  });
+
+  it("refuses the entire backup batch before confirmation when even one backup exists", async () => {
     await prepareStyle(2);
     applySelection();
     replaceOriginals();
+    setBackup(true);
     state.files.set(source(2) + ".bak", "older backup");
     await labeled("btn_write_style_edits").onClick!();
     expect(state.ask).not.toHaveBeenCalled();
@@ -1530,10 +1739,11 @@ describe("Style Edit write preparation", () => {
     await prepareStyle(2);
     applySelection();
     replaceOriginals();
+    setBackup(true);
     state.ask.mockResolvedValueOnce(false);
     await labeled("btn_write_style_edits").onClick!();
     expect(state.ask).toHaveBeenCalledWith(
-      expect.stringContaining(source(2)),
+      ["style_confirm_replace", "", source(), source(2)].join("\n"),
       expect.objectContaining({ action: "overwrite" })
     );
     expect(state.attempts).toEqual([]);
@@ -1541,6 +1751,7 @@ describe("Style Edit write preparation", () => {
     await labeled("btn_write_style_edits").onClick!();
     expect(state.ask).toHaveBeenCalledTimes(2);
     expect(state.files.get(source() + ".bak")).toBe(assSubtitle);
+    expect(state.log).toHaveBeenCalledWith("style_backup_created", "info");
     expect(state.files.get(source(2))).toContain("Microsoft YaHei");
     expect(state.styleFiles).toBeNull();
     expect(labeled("style_undo").disabled).toBe(true);
@@ -1551,6 +1762,7 @@ describe("Style Edit write preparation", () => {
     await prepareStyle(2);
     applySelection();
     replaceOriginals();
+    setBackup(true);
     state.ask.mockImplementationOnce(async () => {
       state.files.set(source(2) + ".bak", "another backup");
       return true;

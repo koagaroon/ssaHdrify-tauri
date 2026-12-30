@@ -261,7 +261,7 @@ pub async fn safe_write_style_edit_output(
     output_path: String,
     content: String,
     encoding_options: Option<crate::safe_io::StyleEncodingOptions>,
-    replace_source: Option<bool>,
+    replacement: Option<crate::safe_io::StyleReplacement>,
 ) -> Result<(), String> {
     run_blocking_command("safe_write_style_edit_output", move || {
         crate::safe_io::safe_write_style_edit_output(
@@ -271,7 +271,7 @@ pub async fn safe_write_style_edit_output(
             output_path,
             content,
             encoding_options,
-            replace_source.unwrap_or(false),
+            replacement,
         )
     })
     .await

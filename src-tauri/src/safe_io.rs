@@ -813,6 +813,14 @@ pub struct StyleEncodingOptions {
     pub utf8_output: bool,
 }
 
+/// Absence always means a new sibling, including for all CLI writes.
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StyleReplacement {
+    WithBackup,
+    WithoutBackup,
+}
+
 impl StyleEncodingOptions {
     pub fn validate_output(
         &self,
@@ -851,7 +859,7 @@ pub fn write_style_edit_with_encoding(
         output_path,
         content,
         options,
-        false,
+        None,
         is_allowed,
     )
 }
@@ -862,7 +870,7 @@ fn write_style_edit(
     output_path: &str,
     content: &str,
     options: &StyleEncodingOptions,
-    replace_source: bool,
+    replacement: Option<StyleReplacement>,
     is_allowed: impl Fn(&Path) -> bool,
 ) -> Result<(), String> {
     if expected_revision.len() != 64
@@ -882,7 +890,7 @@ fn write_style_edit(
     if source_ext != output_ext {
         return Err("Style-edit output must preserve the source .ass/.ssa extension".to_string());
     }
-    if replace_source {
+    if replacement.is_some() {
         if source_path != output_path || !source_ref.is_absolute() {
             return Err(
                 "Replacement requires the exact absolute source path as output".to_string(),
@@ -930,9 +938,11 @@ fn write_style_edit(
     let bytes = options.encode(content, &source.encoding_id, source.had_bom)?;
     let original_len = source.source_byte_length;
     drop(source);
-    let original = replace_source
-        .then(|| style_replace::lock_original(source_ref))
-        .transpose()?;
+    let original = if let Some(mode) = replacement {
+        Some((style_replace::lock_original(source_ref)?, mode))
+    } else {
+        None
+    };
     let final_revision = read_subtitle_source_revision_inner(source_path, &is_allowed)?;
     if final_revision != expected_revision.to_ascii_lowercase() {
         return Err(
@@ -958,10 +968,11 @@ fn write_style_edit(
     }
     check_scope_allows(&is_allowed, output_ref, "Output")?;
     check_scope_allows_resolved(&is_allowed, output_ref, "Output")?;
-    if let Some(original) = original {
+    if let Some((original, mode)) = original {
         return style_replace::replace(
             original,
             original_len,
+            mode,
             source_path,
             &source_parent,
             &bytes,
@@ -1216,7 +1227,7 @@ pub fn safe_write_style_edit_output(
     output_path: String,
     content: String,
     encoding_options: Option<StyleEncodingOptions>,
-    replace_source: bool,
+    replacement: Option<StyleReplacement>,
 ) -> Result<(), String> {
     let scope = crate::fs_policy::app_fs_scope(&app)?;
     write_style_edit(
@@ -1225,7 +1236,7 @@ pub fn safe_write_style_edit_output(
         &output_path,
         &content,
         &encoding_options.unwrap_or_default(),
-        replace_source,
+        replacement,
         move |path| scope.is_allowed(path),
     )
 }
@@ -1266,6 +1277,7 @@ pub fn safe_rename_file(
 mod tests {
     use super::*;
     use std::io::Read as _;
+    use StyleReplacement::{WithBackup, WithoutBackup};
 
     #[test]
     fn rename_source_classification_includes_sidecars_and_excludes_other_files() {
@@ -1766,6 +1778,7 @@ mod tests {
     fn replace_style(
         source: &Path,
         revision: &str,
+        mode: StyleReplacement,
         is_allowed: impl Fn(&Path) -> bool,
     ) -> Result<(), String> {
         let path = source.to_string_lossy();
@@ -1775,7 +1788,7 @@ mod tests {
             &path,
             "new\r\n",
             &StyleEncodingOptions::default(),
-            true,
+            Some(mode),
             is_allowed,
         )
     }
@@ -1788,10 +1801,50 @@ mod tests {
         let original = b"\xff\xfeo\0l\0d\0\r\0\n\0";
         fs::write(&source, original).unwrap();
         let revision = read_revision(&source);
-        replace_style(&source, &revision, allow_all).unwrap();
+        replace_style(&source, &revision, WithBackup, allow_all).unwrap();
         assert_eq!(fs::read(&backup).unwrap(), original);
         assert_eq!(fs::read(&source).unwrap(), b"\xff\xfen\0e\0w\0\r\0\n\0");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn style_edit_without_backup_never_needs_or_changes_a_backup_path() {
+        let dir = temp_dir("style_no_backup");
+        let source = dir.join("episode.ass");
+        let backup = dir.join("episode.ass.bak");
+        for existing in [false, true] {
+            fs::write(&source, b"\xff\xfeo\0l\0d\0\r\0\n\0").unwrap();
+            if existing {
+                fs::write(&backup, b"older backup").unwrap();
+            }
+            replace_style(&source, &read_revision(&source), WithoutBackup, |path| {
+                path_extension_lower(path) != "bak"
+            })
+            .unwrap();
+            assert_eq!(fs::read(&source).unwrap(), b"\xff\xfen\0e\0w\0\r\0\n\0");
+            if existing {
+                assert_eq!(fs::read(&backup).unwrap(), b"older backup");
+            }
+            assert_eq!(
+                fs::read_dir(&dir).unwrap().count(),
+                1 + usize::from(existing)
+            );
+        }
+    }
+
+    #[test]
+    fn style_edit_replacement_requires_an_explicit_backup_choice() {
+        assert!(matches!(
+            serde_json::from_str(r#""withBackup""#),
+            Ok(WithBackup)
+        ));
+        assert!(matches!(
+            serde_json::from_str(r#""withoutBackup""#),
+            Ok(WithoutBackup)
+        ));
+        for invalid in ["true", "false", r#""replace""#] {
+            assert!(serde_json::from_str::<StyleReplacement>(invalid).is_err());
+        }
     }
 
     #[test]
@@ -1810,7 +1863,7 @@ mod tests {
                 input_encoding: Some("windows-1252".to_string()),
                 utf8_output: true,
             },
-            true,
+            Some(StyleReplacement::WithBackup),
             allow_all,
         )
         .unwrap();
@@ -1839,7 +1892,7 @@ mod tests {
         let revision = read_revision(&source);
         fs::write(&backup, "older backup").unwrap();
         assert!(safe_output_path_exists_inner(&backup.to_string_lossy(), allow_all).unwrap());
-        let err = replace_style(&source, &revision, allow_all).unwrap_err();
+        let err = replace_style(&source, &revision, WithBackup, allow_all).unwrap_err();
         assert!(err.contains("already exists"), "{err}");
         assert_eq!(fs::read_to_string(&backup).unwrap(), "older backup");
         assert_eq!(fs::read_to_string(&source).unwrap(), "source");
@@ -1858,7 +1911,7 @@ mod tests {
                 &dir.join(name).to_string_lossy(),
                 "new",
                 &StyleEncodingOptions::default(),
-                true,
+                Some(StyleReplacement::WithoutBackup),
                 allow_all,
             )
             .unwrap_err();
@@ -1866,8 +1919,10 @@ mod tests {
         }
         let alias = dir.join("alias.ass");
         fs::hard_link(&source, &alias).unwrap();
-        let err = replace_style(&source, &revision, allow_all).unwrap_err();
-        assert!(err.contains("hard-linked"), "{err}");
+        for mode in [WithBackup, WithoutBackup] {
+            let err = replace_style(&source, &revision, mode, allow_all).unwrap_err();
+            assert!(err.contains("hard-linked"), "{err}");
+        }
         assert_eq!(fs::read_to_string(&alias).unwrap(), "source");
         assert_eq!(fs::read_to_string(&source).unwrap(), "source");
         assert!(!dir.join("episode.ass.bak").exists());
@@ -1880,14 +1935,18 @@ mod tests {
         fs::write(&source, "first").unwrap();
         let revision = read_revision(&source);
         fs::write(&source, "later").unwrap();
-        let err = replace_style(&source, &revision, allow_all).unwrap_err();
-        assert!(err.contains("changed after preview"), "{err}");
+        for mode in [WithBackup, WithoutBackup] {
+            let err = replace_style(&source, &revision, mode, allow_all).unwrap_err();
+            assert!(err.contains("changed after preview"), "{err}");
+        }
         assert_eq!(fs::read_to_string(&source).unwrap(), "later");
 
         let invalid = b"\xef\xbb\xbf\xff";
         fs::write(&source, invalid).unwrap();
-        let err = replace_style(&source, &read_revision(&source), allow_all).unwrap_err();
-        assert!(err.contains("lossy"), "{err}");
+        for mode in [WithBackup, WithoutBackup] {
+            let err = replace_style(&source, &read_revision(&source), mode, allow_all).unwrap_err();
+            assert!(err.contains("lossy"), "{err}");
+        }
         assert_eq!(fs::read(&source).unwrap(), invalid);
         assert!(!dir.join("episode.ass.bak").exists());
     }
@@ -1899,14 +1958,17 @@ mod tests {
         fs::write(&source, "source").unwrap();
         let revision = read_revision(&source);
         for denied in [&backup, &resolved] {
-            let err = replace_style(&source, &revision, |path| path != denied).unwrap_err();
+            let err =
+                replace_style(&source, &revision, WithBackup, |path| path != denied).unwrap_err();
             assert!(err.contains("scope"), "{err}");
         }
-        let err = replace_style(&source, &revision, |path| {
-            path_extension_lower(path) != "tmp"
-        })
-        .unwrap_err();
-        assert!(err.contains("scope"), "{err}");
+        for mode in [WithBackup, WithoutBackup] {
+            let err = replace_style(&source, &revision, mode, |path| {
+                path_extension_lower(path) != "tmp"
+            })
+            .unwrap_err();
+            assert!(err.contains("scope"), "{err}");
+        }
         assert_eq!(fs::read_to_string(&source).unwrap(), "source");
         assert!(!backup.exists());
     }
@@ -1924,7 +1986,13 @@ mod tests {
             .share_mode(1)
             .open(&source)
             .unwrap();
-        let err = replace_style(&source, &revision, allow_all).unwrap_err();
+        let err = replace_style(&source, &revision, WithoutBackup, allow_all).unwrap_err();
+        assert!(err.contains("Replacement failed"), "{err}");
+        assert!(err.contains("No backup was created"), "{err}");
+        assert!(!err.contains(".bak"), "{err}");
+        assert_eq!(fs::read_to_string(&source).unwrap(), "source");
+        assert!(!dir.join("episode.ass.bak").exists());
+        let err = replace_style(&source, &revision, WithBackup, allow_all).unwrap_err();
         assert!(err.contains("Replacement failed"), "{err}");
         assert!(err.contains("episode.ass.bak"), "{err}");
         assert_eq!(fs::read_to_string(&source).unwrap(), "source");

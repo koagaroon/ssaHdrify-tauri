@@ -18,8 +18,8 @@ export const strings = {
   shortcut_open: { en: "Select files", zh: "选择文件" },
   shortcut_tab: { en: "Switch tabs", zh: "切换选项卡" },
   shortcut_wheel: {
-    en: "Focus a dropdown and scroll over it to change the selection.",
-    zh: "下拉框获得焦点后，将鼠标移到框上，滚动滚轮即可切换选项。",
+    en: "Scroll over a dropdown to change options. Move off it to scroll the page.",
+    zh: "鼠标移到下拉框上即可滚动切换选项，移出后可滚动页面。",
   },
   // ── App Shell ───────────────────────────────────────────
   app_title: { en: "SSA HDRify", zh: "SSA HDRify" },
@@ -70,8 +70,8 @@ export const strings = {
   status_style_idle: { en: "No ASS/SSA files loaded", zh: "未加载 ASS/SSA 文件" },
   status_style_analyzing: { en: "Analyzing styles…", zh: "正在分析样式…" },
   status_style_needs_operation: {
-    en: "Enable at least one style operation",
-    zh: "请至少启用一项样式操作",
+    en: "Choose a style operation",
+    zh: "请选择一项样式操作",
   },
   status_style_invalid_operation: {
     en: "Fix the highlighted style operation",
@@ -1070,8 +1070,8 @@ export const strings = {
     zh: "应有 23 个字段，当前有 {0} 个，请检查逗号。",
   },
   style_invalid_text: {
-    en: "{0} cannot be empty or contain hidden control characters.",
-    zh: "{0}不能为空或包含不可见控制字符。",
+    en: "{0} cannot be empty or contain commas or hidden control characters.",
+    zh: "{0}不能为空，也不能包含英文逗号或不可见控制字符。",
   },
   style_invalid_name: { en: "{0} must be at most 256 characters.", zh: "{0}不能超过 256 个字符。" },
   style_invalid_family: {
@@ -1158,6 +1158,34 @@ export const strings = {
     zh: "不更改对白和行内覆盖标签（如 \\fn 和 \\fs）。",
   },
   style_by_name: { en: "Select by style name", zh: "按样式名选择" },
+  style_edit_existing: { en: "Edit style", zh: "编辑样式" },
+  style_click_name: {
+    en: "Click an underlined name to edit that style",
+    zh: "点击带下划线的样式名即可编辑",
+  },
+  style_edit_name: { en: "Edit style {0}", zh: "编辑样式 {0}" },
+  style_edit_row: { en: "Edit {0} in {1}, line {2}", zh: "编辑 {1} 第 {2} 行的样式 {0}" },
+  style_existing_help: {
+    en: "Only changed values will be applied. Review the changes in the preview before choosing Write.",
+    zh: "只应用改动过的属性。应用后可在预览中核对，点击「写入」才会保存文件。",
+  },
+  style_existing_source: { en: "Starting style", zh: "样式来源" },
+  style_existing_line: { en: "{2}. {0} · Line {1}", zh: "{2}. {0} · 第 {1} 行" },
+  style_existing_reset: { en: "Reset values", zh: "重置参数" },
+  style_existing_changed: { en: "Edited", zh: "已修改" },
+  style_existing_pick: { en: "Pick {0}", zh: "选取{0}" },
+  style_existing_all: {
+    en: "Apply to all {0} ASS rows with this name across the loaded files",
+    zh: "同时修改所有已加载文件中的同名 ASS 样式（共 {0} 行）",
+  },
+  style_existing_count: {
+    en: "{0} changed field(s) · {1} selected row(s)",
+    zh: "修改 {0} 项属性 · 应用到 {1} 行",
+  },
+  style_existing_missing: {
+    en: "This file lacks {0}. Reset the value or apply to the starting row only.",
+    zh: "此文件缺少{0}。请还原该属性，或只修改来源行。",
+  },
   style_by_name_hint: {
     en: "Check a name across all files, or use Only to start with just that name.",
     zh: "勾选可选中所有文件中的同名样式，点击「只选」可取消其他样式。",
@@ -1193,13 +1221,26 @@ export const strings = {
     zh: "放弃 {1} 个文件中 {0} 行样式的待写入修改？此操作不可撤销，不会写入文件。",
   },
   style_replace: { en: "Replace originals", zh: "覆盖源文件" },
+  style_backup: { en: "Keep a backup (.bak)", zh: "保留备份（.bak）" },
+  style_no_backup_note: {
+    en: "Replacing originals without a backup cannot be undone. Existing .bak files stay unchanged.",
+    zh: "覆盖后无法撤销。本次不会创建备份，也不会改动已有的 .bak 文件。",
+  },
+  style_backup_session_only: {
+    en: "Could not save your backup preference. It applies only until you close the app.",
+    zh: "无法保存备份偏好，本次设置仅在关闭应用前有效。",
+  },
   style_backup_note: {
-    en: "Before replacing each source, save its original bytes next to it with .bak appended. Existing backups are never replaced.",
-    zh: "覆盖前会在每个源文件旁备份原始内容，文件名末尾加 .bak。不会覆盖已有备份。",
+    en: "When enabled, the app saves a .bak copy beside each original before replacing it. Existing backups are never overwritten.",
+    zh: "勾选后，程序会在覆盖前将原件备份到同一目录，文件名末尾加 .bak。不会覆盖已有备份。",
   },
   style_confirm_replace: {
     en: "Replace these {0} original file(s)? Each original is backed up first with .bak appended. To restore, keep the edited file separately and remove .bak from the backup name. Stopping will not undo earlier writes.",
     zh: "确定覆盖以下 {0} 个源文件？每个文件都会先备份，文件名末尾加 .bak。如需恢复，请先移走修改后的文件，再将备份文件名末尾的 .bak 去掉。中途取消不会撤销已写入的文件。",
+  },
+  style_confirm_replace_without_backup: {
+    en: "Replace these {0} original file(s) without a backup? You cannot undo completed changes, even if you stop the batch.",
+    zh: "确定直接覆盖以下 {0} 个源文件？本次不会创建备份。覆盖后无法撤销，中途取消也不会恢复已写入的文件。",
   },
   style_backups_exist: {
     en: "{0} backup file(s) already exist. Nothing was written. Keep those backups somewhere safe before retrying, or save new copies.",
