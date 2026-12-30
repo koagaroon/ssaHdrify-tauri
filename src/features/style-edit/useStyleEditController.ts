@@ -47,6 +47,15 @@ import {
 const ASS_EXTENSIONS = new Set(["ass", "ssa"]);
 const MAX_CONCURRENT_STYLE_PROBES = 16;
 const MAX_UNDO = 20;
+const BACKUP_PREFERENCE = "ssahdrify-style-backup";
+
+function loadBackupPreference(): boolean {
+  try {
+    return localStorage.getItem(BACKUP_PREFERENCE) === "true";
+  } catch {
+    return false;
+  }
+}
 
 function rowKey(path: string, id: string) {
   return `${path}\u001f${id}`;
@@ -102,6 +111,7 @@ export function useStyleEditController() {
   const [loadedFiles, setLoadedFiles] = useState<LoadedStyleFile[]>([]);
   const [history, setHistory] = useState<LoadedStyleFile[][]>([]);
   const [replaceSource, setReplaceSource] = useState(false);
+  const [backupEnabled, setBackupEnabled] = useState(loadBackupPreference);
   const [discarding, setDiscarding] = useState(false);
   const [fontFamilyEnabled, setFontFamilyEnabled] = useState(false);
   const [targetFontFamily, setTargetFontFamily] = useState("");
@@ -581,6 +591,17 @@ export function useStyleEditController() {
     setLastActionResult(null);
   }, [analyzing, writing, locked, clearFile]);
 
+  function changeBackupPreference(enabled: boolean) {
+    if (busyRef.current) return;
+    setBackupEnabled(enabled);
+    setDropError(null);
+    try {
+      localStorage.setItem(BACKUP_PREFERENCE, String(enabled));
+    } catch {
+      addLog(t("style_backup_session_only"), "warn");
+    }
+  }
+
   const handleWrite = useCallback(async () => {
     if (writeDisabled || busyRef.current) return;
     busyRef.current = true;
@@ -593,10 +614,15 @@ export function useStyleEditController() {
     setLastActionResult(null);
 
     try {
+      const replacement = replaceSource
+        ? backupEnabled
+          ? "withBackup"
+          : "withoutBackup"
+        : undefined;
       const writableTargets = loadedFiles.flatMap((file) => {
         const outputPath = preview.outputPaths.get(file.path);
         if (!file.planner.stagedRows.length || !outputPath) return [];
-        const probePath = replaceSource ? outputPath + ".bak" : outputPath;
+        const probePath = replacement === "withBackup" ? outputPath + ".bak" : outputPath;
         return [{ file, outputPath, probePath }];
       });
 
@@ -639,7 +665,10 @@ export function useStyleEditController() {
       let existingCount = 0;
       let probeFailure: string | null = null;
       let cursor = 0;
-      const workerCount = Math.min(MAX_CONCURRENT_STYLE_PROBES, writableTargets.length);
+      const workerCount =
+        replacement === "withoutBackup"
+          ? 0
+          : Math.min(MAX_CONCURRENT_STYLE_PROBES, writableTargets.length);
       await Promise.all(
         Array.from({ length: workerCount }, async () => {
           while (true) {
@@ -684,10 +713,14 @@ export function useStyleEditController() {
         return;
       }
 
-      if (replaceSource) {
+      if (replacement) {
         const paths = writableTargets.map(({ file }) => sanitizeForDialog(file.path)).join("\n");
+        const prompt =
+          replacement === "withBackup"
+            ? "style_confirm_replace"
+            : "style_confirm_replace_without_backup";
         const confirmed = await confirmFileChange(
-          t("style_confirm_replace", writableTargets.length) + "\n\n" + paths,
+          t(prompt, writableTargets.length) + "\n\n" + paths,
           { action: "overwrite", t, signal: abort.signal }
         );
         if (!confirmed || abort.signal.aborted) {
@@ -710,7 +743,7 @@ export function useStyleEditController() {
           }
           await writeStyleEditOutput({
             sourcePath: target.file.path,
-            ...(replaceSource && { replaceSource: true as const }),
+            ...(replacement && { replacement }),
             expectedRevision: target.file.sourceRevision,
             encodingOptions: { inputEncoding, utf8Output },
             outputPath: target.outputPath,
@@ -718,7 +751,7 @@ export function useStyleEditController() {
           });
           completed.add(target.file.path);
           written += 1;
-          if (replaceSource)
+          if (replacement === "withBackup")
             addLog(t("style_backup_created", safeFileName(target.probePath)), "info");
           addLog(
             t("msg_style_written", safeFileName(target.outputPath), result.changedStyleCount),
@@ -786,6 +819,7 @@ export function useStyleEditController() {
     preview,
     loadedFiles,
     replaceSource,
+    backupEnabled,
     stagedCount,
     clearRowSelection,
     setStyleFiles,
@@ -901,6 +935,8 @@ export function useStyleEditController() {
     locked,
     replaceSource,
     setReplaceSource,
+    backupEnabled,
+    changeBackupPreference,
     handleApply,
     applyDisabled,
     handleUndo,

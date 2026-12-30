@@ -69,6 +69,8 @@ export default function StyleEdit() {
     locked,
     replaceSource,
     setReplaceSource,
+    backupEnabled,
+    changeBackupPreference,
     handleApply,
     applyDisabled,
     handleUndo,
@@ -391,8 +393,14 @@ export default function StyleEdit() {
           </div>
         )}
         <div className="style-edit-note mt-3">{t("style_inline_untouched")}</div>
-        <div className="style-edit-note">
-          {t(replaceSource ? "style_backup_note" : "style_output_note")}
+        <div id="style-output-note" className="style-edit-note">
+          {t(
+            !replaceSource
+              ? "style_output_note"
+              : backupEnabled
+                ? "style_backup_note"
+                : "style_no_backup_note"
+          )}
         </div>
       </section>
 
@@ -545,10 +553,11 @@ export default function StyleEdit() {
             {t("style_undo")}
             <kbd>Ctrl+Z</kbd>
           </button>
-          <label title={t("style_backup_note")}>
+          <label>
             <input
               id="style-replace"
               type="checkbox"
+              aria-describedby="style-output-note"
               disabled={analyzing || writing || !fileCount}
               checked={replaceSource}
               onChange={(event) => {
@@ -558,6 +567,19 @@ export default function StyleEdit() {
             />
             {t("style_replace")}
           </label>
+          {replaceSource && (
+            <label title={t("style_backup_note")}>
+              <input
+                id="style-backup"
+                type="checkbox"
+                aria-describedby="style-output-note"
+                disabled={analyzing || writing || !fileCount}
+                checked={backupEnabled}
+                onChange={(event) => changeBackupPreference(event.target.checked)}
+              />
+              {t("style_backup")}
+            </label>
+          )}
           {writing && (
             <button type="button" onClick={requestCancel} className="style-preview-action">
               {t("btn_cancel")}

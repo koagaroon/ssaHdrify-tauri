@@ -132,13 +132,16 @@ vi.mock("@tauri-apps/api/core", () => ({
       const destination = String(args.outputPath);
       const source = String(args.sourcePath);
       state.onWrite?.(destination);
-      state.attempts.push({ path: destination, overwrite: args.replaceSource === true });
+      const replacement = args.replacement;
+      state.attempts.push({ path: destination, overwrite: replacement !== undefined });
       if (!state.files.has(source)) throw new Error("Missing input");
       if (args.expectedRevision !== `rev:${source}`) throw new Error("Source changed");
-      if (args.replaceSource === true) {
-        if (source !== destination || state.files.has(source + ".bak"))
-          throw new Error("Unsafe replacement");
-        state.files.set(source + ".bak", state.files.get(source)!);
+      if (replacement === "withBackup" || replacement === "withoutBackup") {
+        if (source !== destination) throw new Error("Unsafe replacement");
+        if (replacement === "withBackup") {
+          if (state.files.has(source + ".bak")) throw new Error("Backup exists");
+          state.files.set(source + ".bak", state.files.get(source)!);
+        }
       } else if (state.files.has(destination)) throw new Error("Destination already exists");
       state.files.set(destination, String(args.content));
       return;
@@ -1166,6 +1169,17 @@ describe("partial batch failure status and style controls", () => {
 });
 
 describe("Style Edit write preparation", () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+    return () => {
+      vi.unstubAllGlobals();
+    };
+  });
+
   const source = (n = 1) => inputPath(`style-ep${n}.ass`);
   const output = (n = 1) => inputPath(`style-ep${n}.styled.ass`);
 
@@ -1219,6 +1233,14 @@ describe("Style Edit write preparation", () => {
     renderStyle().find((entry) => entry.props.id === "style-replace")!.props.onChange!({
       target: { checked: true },
     });
+  }
+
+  function backupCheckbox() {
+    return renderStyle().find((entry) => entry.props.id === "style-backup")?.props;
+  }
+
+  function setBackup(checked: boolean) {
+    backupCheckbox()!.onChange!({ target: { checked } });
   }
 
   it("previews and writes only checked ASS properties without leaking quick edits", async () => {
@@ -1502,10 +1524,70 @@ describe("Style Edit write preparation", () => {
     expect(state.files.get(output())).toBe(assSubtitle.replace("Fixture", "Microsoft YaHei"));
   });
 
-  it("refuses the entire replacement batch before confirmation when even one backup exists", async () => {
+  it("confirms replacement without backups by default and never probes or touches old backups", async () => {
+    await prepareStyle(2);
+    applySelection();
+    expect(backupCheckbox()).toBeUndefined();
+    replaceOriginals();
+    expect(backupCheckbox()?.checked).toBe(false);
+    state.files.set(source(2) + ".bak", "older backup");
+    const probe = vi.fn(async () => true);
+    state.probe = probe;
+    state.ask.mockResolvedValueOnce(false);
+    const pending = labeled("btn_write_style_edits").onClick!();
+    expect(backupCheckbox()?.disabled).toBe(true);
+    await pending;
+    expect(state.ask).toHaveBeenCalledWith(
+      ["style_confirm_replace_without_backup", "", source(), source(2)].join("\n"),
+      expect.objectContaining({ action: "overwrite" })
+    );
+    expect(state.attempts).toEqual([]);
+    expect(state.files.get(source())).toBe(assSubtitle);
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.ask).toHaveBeenCalledTimes(2);
+    expect(probe).not.toHaveBeenCalled();
+    expect(state.files.get(source())).toContain("Microsoft YaHei");
+    expect(state.files.get(source(2))).toContain("Microsoft YaHei");
+    expect(state.files.has(source() + ".bak")).toBe(false);
+    expect(state.files.get(source(2) + ".bak")).toBe("older backup");
+    expect(state.log).not.toHaveBeenCalledWith("style_backup_created", "info");
+    expect(state.styleFiles).toBeNull();
+  });
+
+  it("remembers the backup preference across restarts but never remembers overwrite consent", async () => {
+    await prepareStyle();
+    for (const enabled of [true, false]) {
+      replaceOriginals();
+      setBackup(enabled);
+      state.values = [];
+      state.styleFiles = null;
+      await prepareStyle();
+      expect(renderStyle().find((entry) => entry.props.id === "style-replace")!.props.checked).toBe(
+        false
+      );
+      expect(backupCheckbox()).toBeUndefined();
+      replaceOriginals();
+      expect(backupCheckbox()?.checked).toBe(enabled);
+    }
+  });
+
+  it("keeps the selected backup option for the session if preferences are unavailable", async () => {
+    vi.stubGlobal("localStorage", undefined);
+    await prepareStyle();
+    applySelection();
+    replaceOriginals();
+    expect(backupCheckbox()?.checked).toBe(false);
+    setBackup(true);
+    expect(state.log).toHaveBeenCalledWith("style_backup_session_only", "warn");
+    await labeled("btn_write_style_edits").onClick!();
+    expect(state.files.get(source() + ".bak")).toBe(assSubtitle);
+  });
+
+  it("refuses the entire backup batch before confirmation when even one backup exists", async () => {
     await prepareStyle(2);
     applySelection();
     replaceOriginals();
+    setBackup(true);
     state.files.set(source(2) + ".bak", "older backup");
     await labeled("btn_write_style_edits").onClick!();
     expect(state.ask).not.toHaveBeenCalled();
@@ -1530,10 +1612,11 @@ describe("Style Edit write preparation", () => {
     await prepareStyle(2);
     applySelection();
     replaceOriginals();
+    setBackup(true);
     state.ask.mockResolvedValueOnce(false);
     await labeled("btn_write_style_edits").onClick!();
     expect(state.ask).toHaveBeenCalledWith(
-      expect.stringContaining(source(2)),
+      ["style_confirm_replace", "", source(), source(2)].join("\n"),
       expect.objectContaining({ action: "overwrite" })
     );
     expect(state.attempts).toEqual([]);
@@ -1541,6 +1624,7 @@ describe("Style Edit write preparation", () => {
     await labeled("btn_write_style_edits").onClick!();
     expect(state.ask).toHaveBeenCalledTimes(2);
     expect(state.files.get(source() + ".bak")).toBe(assSubtitle);
+    expect(state.log).toHaveBeenCalledWith("style_backup_created", "info");
     expect(state.files.get(source(2))).toContain("Microsoft YaHei");
     expect(state.styleFiles).toBeNull();
     expect(labeled("style_undo").disabled).toBe(true);
@@ -1551,6 +1635,7 @@ describe("Style Edit write preparation", () => {
     await prepareStyle(2);
     applySelection();
     replaceOriginals();
+    setBackup(true);
     state.ask.mockImplementationOnce(async () => {
       state.files.set(source(2) + ".bak", "another backup");
       return true;

@@ -232,9 +232,11 @@ For bilingual dialogue, use **Only** on the Chinese style, apply its preset, the
 By default, **Write** creates `.styled.ass` or `.styled.ssa` files beside the originals and leaves existing outputs untouched. The `style-edit` command continues to write to separate files.
 
 > [!WARNING]
-> **Replace originals** is optional and available only in the desktop app. Review the affected files and confirm before writing. The app saves a backup beside each file before replacing it. For example, `episode.ass` gets a backup named `episode.ass.bak`. If the initial check finds an existing backup, the whole batch stops before writing. Move that backup somewhere safe or save new copies instead.
+> **Replace originals** is available only in the desktop app. **Backups are off by default.** Without a backup, you cannot undo an overwrite. Existing `.bak` files stay untouched. Review the file list and backup choice before confirming.
 >
 > Once writing starts, cancelling leaves completed changes in place. Check each file’s result. Successfully replaced files leave the list. Unfinished edits remain available.
+>
+> To keep a backup, select **Replace originals**, then **Keep a backup (.bak)**. The app remembers the backup setting and asks you to confirm each batch. With backups on, it saves a copy of each original in the same folder. For example, `episode.ass` gets a backup named `episode.ass.bak`. If the initial check finds an existing backup, the whole batch stops before writing. Move that backup somewhere safe or save new copies instead.
 >
 > If a backup fails, it may be incomplete. Verify the backup before using it. To restore the original, first move the edited `episode.ass` aside. Then rename `episode.ass.bak` to `episode.ass` in the original folder.
 

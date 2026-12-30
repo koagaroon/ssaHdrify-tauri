@@ -1193,13 +1193,26 @@ export const strings = {
     zh: "放弃 {1} 个文件中 {0} 行样式的待写入修改？此操作不可撤销，不会写入文件。",
   },
   style_replace: { en: "Replace originals", zh: "覆盖源文件" },
+  style_backup: { en: "Keep a backup (.bak)", zh: "保留备份（.bak）" },
+  style_no_backup_note: {
+    en: "Replacing originals without a backup cannot be undone. Existing .bak files stay unchanged.",
+    zh: "覆盖后无法撤销。本次不会创建备份，也不会改动已有的 .bak 文件。",
+  },
+  style_backup_session_only: {
+    en: "Could not save your backup preference. It applies only until you close the app.",
+    zh: "无法保存备份偏好，本次设置仅在关闭应用前有效。",
+  },
   style_backup_note: {
-    en: "Before replacing each source, save its original bytes next to it with .bak appended. Existing backups are never replaced.",
-    zh: "覆盖前会在每个源文件旁备份原始内容，文件名末尾加 .bak。不会覆盖已有备份。",
+    en: "When enabled, the app saves a .bak copy beside each original before replacing it. Existing backups are never overwritten.",
+    zh: "勾选后，程序会在覆盖前将原件备份到同一目录，文件名末尾加 .bak。不会覆盖已有备份。",
   },
   style_confirm_replace: {
     en: "Replace these {0} original file(s)? Each original is backed up first with .bak appended. To restore, keep the edited file separately and remove .bak from the backup name. Stopping will not undo earlier writes.",
     zh: "确定覆盖以下 {0} 个源文件？每个文件都会先备份，文件名末尾加 .bak。如需恢复，请先移走修改后的文件，再将备份文件名末尾的 .bak 去掉。中途取消不会撤销已写入的文件。",
+  },
+  style_confirm_replace_without_backup: {
+    en: "Replace these {0} original file(s) without a backup? You cannot undo completed changes, even if you stop the batch.",
+    zh: "确定直接覆盖以下 {0} 个源文件？本次不会创建备份。覆盖后无法撤销，中途取消也不会恢复已写入的文件。",
   },
   style_backups_exist: {
     en: "{0} backup file(s) already exist. Nothing was written. Keep those backups somewhere safe before retrying, or save new copies.",

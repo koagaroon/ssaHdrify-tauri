@@ -79,7 +79,7 @@
   gap: 6px 10px;
 }
 
-.style-action-buttons label {
+.style-action-buttons label:first-of-type {
   margin-left: auto;
 }
 

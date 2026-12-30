@@ -301,7 +301,7 @@ export async function writeText(path: string, content: string, overwrite = false
 }
 
 export interface StyleEditWriteRequest {
-  replaceSource?: true;
+  replacement?: "withBackup" | "withoutBackup";
   sourcePath: string;
   encodingOptions?: { inputEncoding: string; utf8Output: boolean };
   expectedRevision: string;
@@ -311,12 +311,12 @@ export interface StyleEditWriteRequest {
 
 /**
  * Rust checks the source revision and preserves the original encoding by default.
- * A new sibling is exclusive. Explicit replacement requires a new .bak first.
+ * Omitting replacement always requests a new, exclusive sibling.
  */
 export async function writeStyleEditOutput(request: StyleEditWriteRequest): Promise<void> {
   await invoke("safe_write_style_edit_output", {
     sourcePath: request.sourcePath,
-    ...(request.replaceSource && { replaceSource: true }),
+    ...(request.replacement && { replacement: request.replacement }),
     expectedRevision: request.expectedRevision,
     outputPath: request.outputPath,
     content: request.content,
